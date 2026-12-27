@@ -1,0 +1,2804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RouteReel — 9:16 Travel Film Generator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #09090b;
+      color: #ffffff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .preview-frame {
+      aspect-ratio: 9 / 16;
+      max-height: 52vh;
+    }
+    /* Custom subtle dark scrollbar for waveform timeline */
+    .waveform-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .waveform-scroll::-webkit-scrollbar-track {
+      background: #09090b;
+      border-radius: 9999px;
+    }
+    .waveform-scroll::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 9999px;
+    }
+    .waveform-scroll::-webkit-scrollbar-thumb:hover {
+      background: #71717a;
+    }
+    @keyframes subtlePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .animate-subtle-pulse {
+      animation: subtlePulse 1.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#09090b] text-white antialiased selection:bg-white selection:text-black flex flex-col">
+
+  <!-- Toast Notification Container (No alert() / confirm()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Hidden Offscreen 9:16 Rendering Canvas (720x1280) -->
+  <canvas id="renderCanvas" width="720" height="1280" style="display:none;" aria-hidden="true"></canvas>
+
+  <!-- Hidden File Inputs -->
+  <input id="fileInput" type="file" accept=".json,application/json" multiple class="hidden" />
+  <input id="audioInput" type="file" accept=".mp3,.m4a,.wav,.ogg,audio/*" class="hidden" />
+
+  <!-- Minimal Corporate Top Header -->
+  <header class="w-full border-b border-[#27272a] bg-[#09090b]/95 backdrop-blur-sm sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-5 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-white text-black flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 18L10 6l5 8 5-8" />
+            <circle cx="4" cy="18" r="1.5" fill="currentColor" stroke="none" />
+            <circle cx="20" cy="6" r="1.5" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <span class="text-base font-extrabold tracking-tight text-white">RouteReel</span>
+      </div>
+
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[#27272a] bg-[#18181b] text-[11px] font-semibold tracking-tight text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+        100% Local · Private
+      </span>
+    </div>
+  </header>
+
+  <!-- Centered Main Card Workspace -->
+  <main class="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
+    <div class="w-full max-w-lg bg-[#18181b] border border-[#27272a] rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-6">
+
+      <!-- ================================================================ -->
+      <!-- STATE 1: UPLOAD                                                  -->
+      <!-- ================================================================ -->
+      <section id="stateUpload" class="flex flex-col gap-6">
+        <div class="text-center flex flex-col gap-1.5">
+          <h1 class="text-2xl font-extrabold tracking-tight text-white">
+            Timeline to 9:16 Film
+          </h1>
+          <p class="text-xs text-zinc-400 leading-relaxed">
+            Convert your Google Timeline JSON into a 28-second H.264 MP4 travel recap.
+          </p>
+        </div>
+
+        <div
+          id="dropzone"
+          role="button"
+          tabindex="0"
+          class="group w-full rounded-2xl border border-dashed border-zinc-700 hover:border-white bg-[#09090b] hover:bg-zinc-900/70 transition-colors px-6 py-12 flex flex-col items-center justify-center text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-white"
+        >
+          <div class="w-12 h-12 rounded-2xl bg-white text-black flex items-center justify-center mb-4 transition-transform group-hover:scale-105">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+            </svg>
+          </div>
+          <span class="text-sm font-bold text-white">Upload Google Timeline JSON</span>
+          <span class="text-xs text-zinc-400 mt-1.5">
+            Select or drop 1 or multiple .json files (multi-account merge supported)
+          </span>
+        </div>
+
+        <div id="parsingIndicator" class="hidden items-center justify-center gap-2.5 text-xs font-medium text-zinc-400">
+          <span class="w-3.5 h-3.5 rounded-full border-2 border-zinc-700 border-t-white animate-spin"></span>
+          <span>Parsing &amp; deduplicating timeline data…</span>
+        </div>
+
+        <p class="text-center text-[11px] text-zinc-500 leading-relaxed">
+          Supports Android <span class="text-zinc-300 font-mono">Timeline.json</span>, Takeout Semantic Location History, and <span class="text-zinc-300 font-mono">Records.json</span>.
+        </p>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- STATE 2: READY + PRO AUDIO WAVEFORM TIMELINE TRIMMER             -->
+      <!-- ================================================================ -->
+      <section id="stateReady" class="hidden flex-col gap-5">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <span id="readyYearBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-white text-black font-mono text-[11px] font-bold tracking-wider">
+              —
+            </span>
+            <h2 class="text-lg font-extrabold tracking-tight text-white mt-2">
+              Ready to Render
+            </h2>
+          </div>
+          <span id="readyFilesBadge" class="text-[11px] font-mono font-semibold text-zinc-400 bg-[#09090b] border border-[#27272a] px-2.5 py-1 rounded-lg tabular-nums">
+            1 file
+          </span>
+        </div>
+
+        <!-- 2x2 Summary Metrics Grid -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total Trips</div>
+            <div id="readyTrips" class="text-xl font-extrabold font-mono text-white tabular-nums mt-1">0</div>
+          </div>
+          <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total Distance</div>
+            <div id="readyDistance" class="text-xl font-extrabold font-mono text-white tabular-nums mt-1">0.0 km</div>
+          </div>
+          <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Date Span</div>
+            <div id="readyDateSpan" class="text-xs font-bold text-white mt-1.5 truncate">—</div>
+          </div>
+          <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-4">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Top Destination</div>
+            <div id="readyTopDest" class="text-xs font-bold text-white mt-1.5 truncate">—</div>
+          </div>
+        </div>
+
+        <!-- PRO AUDIO WAVEFORM TIMELINE TRIMMER -->
+        <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-4 flex flex-col gap-3.5">
+          <!-- Empty Audio Upload Button -->
+          <button
+            id="btnPickAudio"
+            type="button"
+            class="w-full flex items-center justify-between gap-3 text-left group cursor-pointer"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-[#18181b] border border-[#27272a] group-hover:border-zinc-500 flex items-center justify-center shrink-0 transition">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white">Add Soundtrack (Optional)</div>
+                <div class="text-[11px] text-zinc-500 truncate">MP3, M4A, WAV, OGG · Visual 28s waveform trimmer</div>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold text-zinc-200 bg-[#18181b] border border-[#27272a] group-hover:border-white px-3 py-1.5 rounded-lg shrink-0 transition">
+              Upload
+            </span>
+          </button>
+
+          <!-- Decoding Spinner -->
+          <div id="audioDecodingRow" class="hidden items-center justify-center gap-2 py-2 text-xs text-zinc-400">
+            <span class="w-3.5 h-3.5 rounded-full border-2 border-zinc-700 border-t-white animate-spin"></span>
+            <span>Decoding audio waveform…</span>
+          </div>
+
+          <!-- Active Pro Audio Editor Panel -->
+          <div id="audioEditorPanel" class="hidden flex-col gap-3.5">
+            <!-- Header: File Name + Duration + Remove -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-white text-black flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div id="audioFileName" class="text-xs font-bold text-white truncate">track.mp3</div>
+                  <div id="audioTotalDur" class="text-[11px] font-mono text-zinc-400 tabular-nums">00:00 total</div>
+                </div>
+              </div>
+              <button
+                id="btnRemoveAudio"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-[#18181b] hover:bg-zinc-800 border border-[#27272a] text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer shrink-0"
+              >
+                Remove
+              </button>
+            </div>
+
+            <!-- Zoom Controls Row -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-medium text-zinc-400">Drag 28s window or tap waveform</span>
+              <div class="inline-flex items-center rounded-lg bg-[#18181b] border border-[#27272a] p-0.5">
+                <button type="button" data-zoom="1" class="zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white text-black transition cursor-pointer">1x</button>
+                <button type="button" data-zoom="2" class="zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold text-zinc-400 hover:text-white transition cursor-pointer">2x</button>
+                <button type="button" data-zoom="4" class="zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold text-zinc-400 hover:text-white transition cursor-pointer">4x</button>
+              </div>
+            </div>
+
+            <!-- Scrollable Interactive Waveform Timeline Container -->
+            <div id="waveformScroll" class="waveform-scroll relative w-full overflow-x-auto rounded-xl border border-[#27272a] bg-black select-none">
+              <div id="waveformTrack" class="relative h-[88px] min-w-full">
+                <!-- High-DPI Waveform Canvas -->
+                <canvas id="waveformCanvas" class="block w-full h-full cursor-pointer"></canvas>
+
+                <!-- Dimmed Outside Region (Left) -->
+                <div id="dimLeft" class="pointer-events-none absolute top-0 bottom-0 left-0 bg-black/65"></div>
+
+                <!-- Dimmed Outside Region (Right) -->
+                <div id="dimRight" class="pointer-events-none absolute top-0 bottom-0 right-0 bg-black/65"></div>
+
+                <!-- Draggable 28.0s Selection Window -->
+                <div
+                  id="clipWindow"
+                  style="touch-action: none;"
+                  class="absolute top-0 bottom-0 border-2 border-white rounded-lg bg-white/[0.06] cursor-grab active:cursor-grabbing flex items-center justify-between"
+                >
+                  <!-- Left Grip Handle -->
+                  <div class="w-2.5 h-8 rounded-r bg-white flex items-center justify-center shadow">
+                    <div class="w-0.5 h-3.5 bg-black/70 rounded-full"></div>
+                  </div>
+                  <!-- Top Center Clip Pill -->
+                  <span id="clipWindowPill" class="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-white text-black font-mono text-[9px] font-extrabold tracking-tight whitespace-nowrap shadow">
+                    28.0s Clip
+                  </span>
+                  <!-- Right Grip Handle -->
+                  <div class="w-2.5 h-8 rounded-l bg-white flex items-center justify-center shadow">
+                    <div class="w-0.5 h-3.5 bg-black/70 rounded-full"></div>
+                  </div>
+                </div>
+
+                <!-- Live Animated Vertical White Playhead -->
+                <div id="audioPlayhead" class="hidden pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.95)] z-10"></div>
+              </div>
+            </div>
+
+            <!-- Live Time Readout & Play/Pause Preview Bar -->
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-zinc-300">
+                <span class="text-zinc-500">Start:</span>
+                <span id="audioStartReadout" class="font-bold text-white">00:00.0</span>
+                <span class="text-zinc-500">→</span>
+                <span id="audioEndReadout" class="font-bold text-white">00:28.0</span>
+              </div>
+
+              <button
+                id="btnAudioPreview"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-black font-bold text-xs transition cursor-pointer shrink-0"
+              >
+                <svg id="audioPlayIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                <svg id="audioPauseIcon" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" /></svg>
+                <span id="audioPreviewLabel">Preview</span>
+              </button>
+            </div>
+
+            <!-- 1.5s Smooth Fade-Out Toggle -->
+            <div class="flex items-center justify-between pt-2 border-t border-[#27272a]">
+              <span class="text-[11px] font-medium text-zinc-400">1.5s Smooth Fade-Out</span>
+              <button
+                id="btnFadeToggle"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-[#27272a] bg-white transition-colors"
+              >
+                <span id="fadeToggleKnob" class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-black shadow transition-transform translate-x-4 mt-[1px]"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary & Secondary Actions -->
+        <div class="flex flex-col gap-2.5">
+          <button
+            id="btnGenerate"
+            type="button"
+            class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-200 active:scale-[0.99] text-black font-bold text-sm transition cursor-pointer"
+          >
+            Generate Video
+          </button>
+          <button
+            id="btnReadyBack"
+            type="button"
+            class="w-full py-3 px-5 rounded-2xl bg-[#09090b] hover:bg-zinc-900 border border-[#27272a] text-white font-semibold text-sm transition cursor-pointer"
+          >
+            Back
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- STATE 3: BACKGROUND RENDERING                                    -->
+      <!-- ================================================================ -->
+      <section id="stateRendering" class="hidden flex-col gap-6">
+        <div class="rounded-2xl border border-[#27272a] bg-[#09090b] p-6 flex flex-col items-center text-center gap-4">
+          <span class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-zinc-400">
+            <span class="w-2 h-2 rounded-full bg-white animate-subtle-pulse"></span>
+            Background Rendering
+          </span>
+          <div id="renderPct" class="text-5xl font-extrabold font-mono tracking-tight text-white tabular-nums">
+            0%
+          </div>
+          <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+            <div id="renderBar" class="h-full bg-white w-0 transition-all duration-150"></div>
+          </div>
+          <p id="renderStage" class="text-xs font-medium text-zinc-400">
+            Preloading map tiles…
+          </p>
+        </div>
+
+        <button
+          id="btnCancelRender"
+          type="button"
+          class="w-full py-3 px-5 rounded-2xl bg-[#09090b] hover:bg-zinc-900 border border-[#27272a] text-white font-semibold text-sm transition cursor-pointer"
+        >
+          Cancel
+        </button>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- STATE 4: COMPLETE                                                -->
+      <!-- ================================================================ -->
+      <section id="stateComplete" class="hidden flex-col gap-5">
+        <div class="flex flex-col items-center gap-3">
+          <div class="preview-frame w-auto rounded-2xl overflow-hidden border border-[#27272a] bg-black shadow-lg">
+            <video
+              id="previewVideo"
+              controls
+              playsinline
+              class="w-full h-full object-contain bg-black block"
+            ></video>
+          </div>
+          <p id="completeMeta" class="text-xs font-mono text-zinc-400 tabular-nums">
+            720×1280 · 30 FPS · 28s · MP4
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button
+            id="btnDownload"
+            type="button"
+            class="w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-zinc-200 active:scale-[0.99] text-black font-bold text-sm transition cursor-pointer"
+          >
+            Download MP4
+          </button>
+          <button
+            id="btnCompleteBack"
+            type="button"
+            class="w-full py-3 px-5 rounded-2xl bg-[#09090b] hover:bg-zinc-900 border border-[#27272a] text-white font-semibold text-sm transition cursor-pointer"
+          >
+            Back
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. RENDERING & MAP CONSTANTS (OPENSTREETMAP PRIMARY + ESRI FALLBACK)
+      // =========================================================================
+      const CANVAS_W = 720;
+      const CANVAS_H = 1280;
+      const FPS = 30;
+      const DURATION = 28.0;
+      const TOTAL_FRAMES = Math.round(DURATION * FPS); // 840 frames
+      const INTRO_END = 2.0;
+      const FINALE_START = 24.5;
+
+      const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+      const ESRI_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+      const TILE_ATTRIBUTION = '© OpenStreetMap contributors';
+      const TILE_BG = '#d8e2dc';
+      const TILE_GRID_COLOR = 'rgba(15, 23, 42, 0.08)';
+      const TILE_MAX_ZOOM = 18;
+      const TILE_TIMEOUT_MS = 6000;
+
+      const ROUTE_PALETTE = [
+        '#FF5E5B', '#00E5FF', '#39FF88', '#C77DFF',
+        '#FFD166', '#FF9F1C', '#2EC4B6', '#F15BB5'
+      ];
+
+      // =========================================================================
+      // 2. OFFLINE CITY DATABASE (~205 INDIAN & WORLD CITIES — ZERO API LIMITS)
+      // =========================================================================
+      const OFFLINE_CITIES = [
+        // Tamil Nadu & Puducherry
+        ['Chinnasalem', 11.6360, 78.8824], ['Kallakurichi', 11.7384, 78.9639], ['Attur', 11.5946, 78.6006],
+        ['Salem', 11.6643, 78.1460], ['Viluppuram', 11.9401, 79.4861], ['Puducherry', 11.9324, 79.8159],
+        ['Thavalakuppam', 11.8648, 79.7905], ['Cuddalore', 11.7480, 79.7714], ['Neyveli', 11.5390, 79.4800],
+        ['Virudhachalam', 11.5196, 79.3256], ['Chidambaram', 11.3992, 79.6935], ['Nainarpalayam', 11.5568, 78.7505],
+        ['Tiruvannamalai', 12.2253, 79.0747], ['Tindivanam', 12.2319, 79.6500], ['Perambalur', 11.2342, 78.8807],
+        ['Ariyalur', 11.1401, 79.0786], ['Tiruchirappalli', 10.7905, 78.7047], ['Thanjavur', 10.7870, 79.1378],
+        ['Chennai', 13.0827, 80.2707], ['Vellore', 12.9165, 79.1325], ['Kancheepuram', 12.8342, 79.7036],
+        ['Erode', 11.3410, 77.7172], ['Coimbatore', 11.0168, 76.9558], ['Madurai', 9.9252, 78.1198],
+        ['Tiruppur', 11.1085, 77.3411], ['Namakkal', 11.2189, 78.1677], ['Dharmapuri', 12.1211, 78.1582],
+        ['Krishnagiri', 12.5186, 78.2137], ['Hosur', 12.7409, 77.8253], ['Karur', 10.9601, 78.0766],
+        ['Dindigul', 10.3624, 77.9695], ['Tirunelveli', 8.7139, 77.7567], ['Nagercoil', 8.1833, 77.4119],
+        ['Thoothukudi', 8.7642, 78.1348], ['Kumbakonam', 10.9602, 79.3845], ['Nagapattinam', 10.7672, 79.8449],
+        ['Karaikal', 10.9254, 79.8380], ['Ulundurpet', 11.6908, 79.2916], ['Panruti', 11.7745, 79.5535],
+        ['Vaniyambadi', 12.6819, 78.6197], ['Ambur', 12.7904, 78.7167], ['Ranipet', 12.9275, 79.3330],
+        ['Chengalpattu', 12.6819, 79.9888], ['Tambaram', 12.9249, 80.1000], ['Mahabalipuram', 12.6269, 80.1927],
+        ['Arakkonam', 13.0844, 79.6704], ['Tirupattur', 12.4950, 78.5678], ['Sankarapuram', 11.8861, 78.9094],
+        ['Thalaivasal', 11.5844, 78.7581], ['Gingee', 12.2535, 79.4175], ['Mayiladuthurai', 11.1018, 79.6520],
+        ['Pudukkottai', 10.3833, 78.8001], ['Sivaganga', 9.8433, 78.4809], ['Virudhunagar', 9.5680, 77.9624],
+        ['Theni', 10.0104, 77.4768], ['Pollachi', 10.6609, 77.0048], ['Ooty', 11.4102, 76.6950],
+        ['Kodaikanal', 10.2381, 77.4892], ['Yercaud', 11.7753, 78.2093], ['Kanyakumari', 8.0883, 77.5385],
+        ['Rameswaram', 9.2876, 79.3129], ['Thuraiyur', 11.1489, 78.5956], ['Thiruvarur', 10.7726, 79.6368],
+        // South India
+        ['Bengaluru', 12.9716, 77.5946], ['Mysuru', 12.2958, 76.6394], ['Mangaluru', 12.9141, 74.8560],
+        ['Hubballi', 15.3647, 75.1240], ['Belagavi', 15.8497, 74.4977], ['Coorg', 12.3375, 75.8069],
+        ['Hampi', 15.3350, 76.4600], ['Udupi', 13.3409, 74.7421], ['Chikmagalur', 13.3161, 75.7720],
+        ['Hyderabad', 17.3850, 78.4867], ['Warangal', 17.9689, 79.5941], ['Vijayawada', 16.5062, 80.6480],
+        ['Visakhapatnam', 17.6868, 83.2185], ['Tirupati', 13.6288, 79.4192], ['Nellore', 14.4426, 79.9865],
+        ['Guntur', 16.3067, 80.4365], ['Kurnool', 15.8281, 78.0373], ['Rajahmundry', 17.0005, 81.8040],
+        ['Kochi', 9.9312, 76.2673], ['Thiruvananthapuram', 8.5241, 76.9366], ['Kozhikode', 11.2588, 75.7804],
+        ['Thrissur', 10.5276, 76.2144], ['Munnar', 10.0889, 77.0595], ['Alappuzha', 9.4981, 76.3388],
+        ['Wayanad', 11.6854, 76.1320], ['Kannur', 11.8745, 75.3704], ['Kollam', 8.8932, 76.6141],
+        ['Palakkad', 10.7867, 76.6548], ['Kottayam', 9.5916, 76.5222], ['Varkala', 8.7379, 76.7163],
+        // West & Central India
+        ['Goa', 15.2993, 74.1240], ['Panaji', 15.4909, 73.8278], ['Mumbai', 19.0760, 72.8777],
+        ['Pune', 18.5204, 73.8567], ['Nagpur', 21.1458, 79.0882], ['Nashik', 19.9975, 73.7898],
+        ['Aurangabad', 19.8762, 75.3433], ['Lonavala', 18.7557, 73.4091], ['Mahabaleshwar', 17.9307, 73.6477],
+        ['Ahmedabad', 23.0225, 72.5714], ['Surat', 21.1702, 72.8311], ['Vadodara', 22.3072, 73.1812],
+        ['Rajkot', 22.3039, 70.8022], ['Indore', 22.7196, 75.8577], ['Bhopal', 23.2599, 77.4126],
+        ['Gwalior', 26.2183, 78.1828], ['Jabalpur', 23.1815, 79.9864], ['Ujjain', 23.1765, 75.7885],
+        ['Raipur', 21.2514, 81.6296],
+        // North & East India
+        ['Delhi', 28.6139, 77.2090], ['Noida', 28.5355, 77.3910], ['Gurugram', 28.4595, 77.0266],
+        ['Jaipur', 26.9124, 75.7873], ['Udaipur', 24.5854, 73.7125], ['Jodhpur', 26.2389, 73.0243],
+        ['Jaisalmer', 26.9157, 70.9083], ['Agra', 27.1767, 78.0081], ['Lucknow', 26.8467, 80.9462],
+        ['Varanasi', 25.3176, 82.9739], ['Prayagraj', 25.4358, 81.8463], ['Kanpur', 26.4499, 80.3319],
+        ['Chandigarh', 30.7333, 76.7794], ['Amritsar', 31.6340, 74.8723], ['Shimla', 31.1048, 77.1734],
+        ['Manali', 32.2432, 77.1892], ['Dharamshala', 32.2190, 76.3234], ['Dehradun', 30.3165, 78.0322],
+        ['Rishikesh', 30.0869, 78.2676], ['Nainital', 29.3919, 79.4542], ['Srinagar', 34.0837, 74.7973],
+        ['Leh', 34.1526, 77.5771], ['Jammu', 32.7266, 74.8570], ['Kolkata', 22.5726, 88.3639],
+        ['Darjeeling', 27.0410, 88.2663], ['Siliguri', 26.7271, 88.3953], ['Bhubaneswar', 20.2961, 85.8245],
+        ['Puri', 19.8135, 85.8312], ['Patna', 25.5941, 85.1376], ['Ranchi', 23.3441, 85.3096],
+        ['Guwahati', 26.1445, 91.7362], ['Shillong', 25.5788, 91.8933], ['Gangtok', 27.3389, 88.6065],
+        ['Port Blair', 11.6234, 92.7265],
+        // Major World Cities
+        ['Dubai', 25.2048, 55.2708], ['Abu Dhabi', 24.4539, 54.3773], ['Doha', 25.2854, 51.5310],
+        ['Muscat', 23.5880, 58.3829], ['Riyadh', 24.7136, 46.6753], ['Singapore', 1.3521, 103.8198],
+        ['Kuala Lumpur', 3.1390, 101.6869], ['Bangkok', 13.7563, 100.5018], ['Phuket', 7.8804, 98.3923],
+        ['Bali', -8.3405, 115.0920], ['Jakarta', -6.2088, 106.8456], ['Ho Chi Minh City', 10.8231, 106.6297],
+        ['Hanoi', 21.0278, 105.8342], ['Colombo', 6.9271, 79.8612], ['Kathmandu', 27.7172, 85.3240],
+        ['Malé', 4.1755, 73.5093], ['Tokyo', 35.6762, 139.6503], ['Osaka', 34.6937, 135.5023],
+        ['Seoul', 37.5665, 126.9780], ['Hong Kong', 22.3193, 114.1694], ['Taipei', 25.0330, 121.5654],
+        ['London', 51.5072, -0.1276], ['Paris', 48.8566, 2.3522], ['Amsterdam', 52.3676, 4.9041],
+        ['Berlin', 52.5200, 13.4050], ['Munich', 48.1351, 11.5820], ['Zurich', 47.3769, 8.5417],
+        ['Rome', 41.9028, 12.4964], ['Milan', 45.4642, 9.1900], ['Barcelona', 41.3874, 2.1686],
+        ['Madrid', 40.4168, -3.7038], ['Lisbon', 38.7223, -9.1393], ['Vienna', 48.2082, 16.3738],
+        ['Prague', 50.0755, 14.4378], ['Istanbul', 41.0082, 28.9784], ['Athens', 37.9838, 23.7275],
+        ['New York', 40.7128, -74.0060], ['Los Angeles', 34.0522, -118.2437], ['San Francisco', 37.7749, -122.4194],
+        ['Chicago', 41.8781, -87.6298], ['Seattle', 47.6062, -122.3321], ['Miami', 25.7617, -80.1918],
+        ['Boston', 42.3601, -71.0589], ['Dallas', 32.7767, -96.7970], ['Toronto', 43.6532, -79.3832],
+        ['Vancouver', 49.2827, -123.1207], ['Sydney', -33.8688, 151.2093], ['Melbourne', -37.8136, 144.9631],
+        ['Auckland', -36.8485, 174.7633], ['Cape Town', -33.9249, 18.4241], ['Cairo', 30.0444, 31.2357],
+        ['São Paulo', -23.5505, -46.6333], ['Mexico City', 19.4326, -99.1332]
+      ];
+
+      // =========================================================================
+      // 3. APPLICATION STATE (STARTS COMPLETELY EMPTY)
+      // =========================================================================
+      const state = {
+        fileCount: 0,
+        trips: [],
+        heroTrips: [],
+        montageTrips: [],
+        labels: [],
+        yearLabel: '',
+        dateSpanText: '',
+        topDestText: '',
+        homeName: 'Origin',
+        homeCoord: null,
+        homeZoom: 10.5,
+        finaleCenter: null,
+        finaleZoom: 9.0,
+        totalKm: 0,
+
+        // Pro Audio Waveform Trimmer State
+        audioFile: null,
+        audioDecoded: null,
+        audioPeaks: null,         // Float32Array of normalized peaks for waveform rendering
+        audioDuration: 0,
+        audioStartSec: 0,
+        audioZoom: 1,             // 1, 2, or 4
+        audioFadeOut: true,       // 1.5s Smooth Fade-Out
+        audioPreviewPlaying: false,
+        audioPreviewCtx: null,
+        audioPreviewSrc: null,
+        audioPreviewStartPerf: 0,
+        audioPreviewRaf: null,
+
+        // Rendering & Export State
+        isRendering: false,
+        cancelRequested: false,
+        exportedBlob: null,
+        exportedUrl: null,
+        exportedFilename: '',
+        exportedExt: 'mp4',
+      };
+
+      const canvas = document.getElementById('renderCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // =========================================================================
+      // 4. UI HELPERS & TOAST NOTIFICATIONS
+      // =========================================================================
+      const stateEls = {
+        upload: document.getElementById('stateUpload'),
+        ready: document.getElementById('stateReady'),
+        rendering: document.getElementById('stateRendering'),
+        complete: document.getElementById('stateComplete'),
+      };
+
+      function showState(name) {
+        Object.entries(stateEls).forEach(([key, el]) => {
+          if (key === name) {
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+          } else {
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+          }
+        });
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const styles = {
+          info: 'bg-[#18181b] border-[#27272a] text-zinc-100',
+          success: 'bg-[#18181b] border-white/40 text-white',
+          error: 'bg-[#18181b] border-red-500/60 text-red-200',
+        };
+        el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl text-xs font-medium leading-relaxed transition-all duration-300 ${styles[type] || styles.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-6px)';
+          setTimeout(() => el.remove(), 300);
+        }, 4000);
+      }
+
+      function updateRenderUI(pct, stageText) {
+        const clamped = clamp(Math.round(pct), 0, 100);
+        document.getElementById('renderPct').textContent = `${clamped}%`;
+        document.getElementById('renderBar').style.width = `${clamped}%`;
+        if (stageText) document.getElementById('renderStage').textContent = stageText;
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function formatMMSSDec(sec) {
+        const clamped = Math.max(0, sec);
+        const m = Math.floor(clamped / 60);
+        const r = clamped - m * 60;
+        const whole = Math.floor(r);
+        const tenths = Math.floor((r - whole) * 10);
+        return `${String(m).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+      }
+
+      function revokeExportUrl() {
+        if (state.exportedUrl) {
+          URL.revokeObjectURL(state.exportedUrl);
+          state.exportedUrl = null;
+        }
+        const vid = document.getElementById('previewVideo');
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      }
+
+      // =========================================================================
+      // 5. MATH, PROJECTION, CHAIKIN SMOOTHING & OFFLINE CITY LOOKUP
+      // =========================================================================
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeInOutCubic(t) {
+        const x = clamp(t, 0, 1);
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      }
+
+      function easeOutCubic(t) {
+        const x = clamp(t, 0, 1);
+        return 1 - Math.pow(1 - x, 3);
+      }
+
+      function haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLon = ((lon2 - lon1) * Math.PI) / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos((lat1 * Math.PI) / 180) *
+            Math.cos((lat2 * Math.PI) / 180) *
+            Math.sin(dLon / 2) *
+            Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function lookupNearestCity(lat, lng, maxKm = 25) {
+        let bestName = null;
+        let bestDist = maxKm;
+        for (let i = 0; i < OFFLINE_CITIES.length; i++) {
+          const c = OFFLINE_CITIES[i];
+          const d = haversineKm(lat, lng, c[1], c[2]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestName = c[0];
+          }
+        }
+        return bestName;
+      }
+
+      function chaikinSmooth(points, iterations = 1) {
+        if (!points || points.length < 3) return points;
+        let pts = points;
+        for (let it = 0; it < iterations; it++) {
+          const next = [pts[0]];
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i];
+            const p1 = pts[i + 1];
+            next.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25]);
+            next.push([p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]);
+          }
+          next.push(pts[pts.length - 1]);
+          pts = next;
+        }
+        return pts;
+      }
+
+      function lngToTileX(lng, z) {
+        return ((lng + 180) / 360) * Math.pow(2, z);
+      }
+
+      function latToTileY(lat, z) {
+        const rad = (clamp(lat, -85.0511, 85.0511) * Math.PI) / 180;
+        return ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * Math.pow(2, z);
+      }
+
+      function latLngToWorld(lat, lng) {
+        const rad = (clamp(lat, -85.0511, 85.0511) * Math.PI) / 180;
+        return {
+          x: (lng + 180) / 360,
+          y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2,
+        };
+      }
+
+      function worldToLatLng(x, y) {
+        const lng = x * 360 - 180;
+        const n = Math.PI - 2 * Math.PI * y;
+        const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+        return [lat, lng];
+      }
+
+      function projectToCanvas(lat, lng, cam) {
+        const scale = 256 * Math.pow(2, cam.zoom);
+        const w = latLngToWorld(lat, lng);
+        const c = latLngToWorld(cam.lat, cam.lng);
+        return {
+          x: CANVAS_W / 2 + (w.x - c.x) * scale,
+          y: CANVAS_H / 2 + (w.y - c.y) * scale,
+        };
+      }
+
+      function computeBoundsCamera(points, padX = 0.16, padY = 0.25) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const pt of points) {
+          const w = latLngToWorld(pt[0], pt[1]);
+          if (w.x < minX) minX = w.x;
+          if (w.x > maxX) maxX = w.x;
+          if (w.y < minY) minY = w.y;
+          if (w.y > maxY) maxY = w.y;
+        }
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const spanX = Math.max(maxX - minX, 0.0003);
+        const spanY = Math.max(maxY - minY, 0.0003);
+
+        const usableW = CANVAS_W * (1 - padX * 2);
+        const usableH = CANVAS_H * (1 - padY * 2);
+        const zoomX = Math.log2(usableW / (spanX * 256));
+        const zoomY = Math.log2(usableH / (spanY * 256));
+        const zoom = clamp(Math.min(zoomX, zoomY), 2.5, 13.8);
+
+        return { center: worldToLatLng(cx, cy), zoom };
+      }
+
+      // =========================================================================
+      // 6. MULTI-ACCOUNT GOOGLE TIMELINE PARSER & SMART ROUND-TRIP NAMING
+      // =========================================================================
+      function parseLatLngStr(str) {
+        if (typeof str !== 'string') return null;
+        const m = str.match(/(-?\d+(?:\.\d+)?)\D+(-?\d+(?:\.\d+)?)/);
+        if (!m) return null;
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return [lat, lng];
+        }
+        return null;
+      }
+
+      function classifyActivity(rawType) {
+        const u = (rawType || '').toUpperCase();
+        if (u.includes('FLY') || u.includes('FLIGHT')) return { mode: 'Flight', glyph: '✈️' };
+        if (u.includes('BUS')) return { mode: 'Bus', glyph: '🚌' };
+        if (u.includes('TRAIN') || u.includes('RAIL') || u.includes('SUBWAY') || u.includes('TRAM')) return { mode: 'Train', glyph: '🚆' };
+        if (u.includes('MOTORCYCLE') || u.includes('TWO_WHEELER') || u.includes('CYCLING') || u.includes('BIKE')) return { mode: 'Motorcycle', glyph: '🏍' };
+        if (u.includes('WALK') || u.includes('FOOT') || u.includes('RUN') || u.includes('HIK')) return { mode: 'Walk', glyph: '🚶' };
+        if (u.includes('CAR') || u.includes('VEHICLE') || u.includes('DRIV')) return { mode: 'Car', glyph: '🚗' };
+        return { mode: 'Ride', glyph: '🚗' };
+      }
+
+      function parseSingleTimelineJSON(json) {
+        const activities = [];
+        const rawPoints = [];
+        const stays = [];
+
+        // Format A: Android Timeline.json (semanticSegments + rawSignals)
+        if (Array.isArray(json.semanticSegments)) {
+          for (const seg of json.semanticSegments) {
+            const startMs = Date.parse(seg.startTime);
+            const endMs = Date.parse(seg.endTime);
+            if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
+
+            if (seg.visit && seg.visit.topCandidate && seg.visit.topCandidate.placeLocation) {
+              const vLL = parseLatLngStr(seg.visit.topCandidate.placeLocation.latLng);
+              if (vLL) stays.push({ lat: vLL[0], lng: vLL[1], durMs: Math.max(60000, endMs - startMs) });
+            }
+
+            const pathPts = [];
+            if (Array.isArray(seg.timelinePath)) {
+              for (const tp of seg.timelinePath) {
+                const ll = parseLatLngStr(tp.point);
+                const tMs = tp.time ? Date.parse(tp.time) : startMs;
+                if (ll) {
+                  const pt = { lat: ll[0], lng: ll[1], t: Number.isFinite(tMs) ? tMs : startMs };
+                  pathPts.push(pt);
+                  rawPoints.push(pt);
+                }
+              }
+            }
+
+            if (seg.activity) {
+              const info = classifyActivity(seg.activity.topCandidate && seg.activity.topCandidate.type);
+              const pts = [...pathPts];
+              const sLL = parseLatLngStr(seg.activity.start && seg.activity.start.latLng);
+              const eLL = parseLatLngStr(seg.activity.end && seg.activity.end.latLng);
+              if (sLL) pts.unshift({ lat: sLL[0], lng: sLL[1], t: startMs });
+              if (eLL) pts.push({ lat: eLL[0], lng: eLL[1], t: endMs });
+              if (pts.length >= 2) {
+                activities.push({ startMs, endMs, mode: info.mode, glyph: info.glyph, points: pts });
+              }
+            } else if (pathPts.length >= 2 && !seg.visit) {
+              activities.push({ startMs, endMs, mode: 'Ride', glyph: '🚗', points: pathPts });
+            }
+          }
+        }
+
+        if (Array.isArray(json.rawSignals)) {
+          for (const sig of json.rawSignals) {
+            const pos = sig.position;
+            if (!pos) continue;
+            if (typeof pos.accuracyMeters === 'number' && pos.accuracyMeters > 250) continue;
+            const ll = parseLatLngStr(pos.LatLng || pos.latLng);
+            const tMs = Date.parse(pos.timestamp);
+            if (ll && Number.isFinite(tMs)) {
+              rawPoints.push({ lat: ll[0], lng: ll[1], t: tMs });
+            }
+          }
+        }
+
+        // Format B: Google Takeout Semantic Location History (timelineObjects)
+        if (Array.isArray(json.timelineObjects)) {
+          for (const obj of json.timelineObjects) {
+            if (obj.placeVisit && obj.placeVisit.location && Number.isFinite(obj.placeVisit.location.latitudeE7)) {
+              const pv = obj.placeVisit;
+              const sMs = Date.parse(pv.duration && pv.duration.startTimestamp) || 0;
+              const eMs = Date.parse(pv.duration && pv.duration.endTimestamp) || 0;
+              stays.push({
+                lat: pv.location.latitudeE7 / 1e7,
+                lng: pv.location.longitudeE7 / 1e7,
+                durMs: Math.max(60000, eMs - sMs),
+              });
+            }
+
+            const act = obj.activitySegment;
+            if (!act || !act.duration) continue;
+            const startMs = Date.parse(act.duration.startTimestamp) || Number(act.duration.startTimestampMs);
+            const endMs = Date.parse(act.duration.endTimestamp) || Number(act.duration.endTimestampMs);
+            if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
+
+            const info = classifyActivity(act.activityType);
+            const pts = [];
+            if (act.startLocation && Number.isFinite(act.startLocation.latitudeE7)) {
+              pts.push({ lat: act.startLocation.latitudeE7 / 1e7, lng: act.startLocation.longitudeE7 / 1e7, t: startMs });
+            }
+            const wp =
+              (act.waypointPath && act.waypointPath.waypoints) ||
+              (act.simplifiedRawPath && act.simplifiedRawPath.points) ||
+              [];
+            wp.forEach((p, idx) => {
+              const lat = (p.latE7 ?? p.latitudeE7) / 1e7;
+              const lng = (p.lngE7 ?? p.longitudeE7) / 1e7;
+              const tMs = p.timestamp ? Date.parse(p.timestamp) : lerp(startMs, endMs, (idx + 1) / (wp.length + 1));
+              if (Number.isFinite(lat) && Number.isFinite(lng)) pts.push({ lat, lng, t: tMs });
+            });
+            if (act.endLocation && Number.isFinite(act.endLocation.latitudeE7)) {
+              pts.push({ lat: act.endLocation.latitudeE7 / 1e7, lng: act.endLocation.longitudeE7 / 1e7, t: endMs });
+            }
+            if (pts.length >= 2) {
+              activities.push({ startMs, endMs, mode: info.mode, glyph: info.glyph, points: pts });
+            }
+          }
+        }
+
+        // Format C: Google Takeout Records.json (locations)
+        if (Array.isArray(json.locations)) {
+          for (const loc of json.locations) {
+            if (typeof loc.accuracy === 'number' && loc.accuracy > 250) continue;
+            const lat = loc.latitudeE7 / 1e7;
+            const lng = loc.longitudeE7 / 1e7;
+            const tMs = loc.timestamp ? Date.parse(loc.timestamp) : Number(loc.timestampMs);
+            if (Number.isFinite(lat) && Number.isFinite(lng) && Number.isFinite(tMs)) {
+              rawPoints.push({ lat, lng, t: tMs });
+            }
+          }
+        }
+
+        return { activities, rawPoints, stays };
+      }
+
+      function buildTripsFromParsedData(allActivities, allRawPoints, allStays) {
+        allRawPoints.sort((a, b) => a.t - b.t);
+
+        if (allActivities.length === 0 && allRawPoints.length >= 2) {
+          let batch = [allRawPoints[0]];
+          for (let i = 1; i < allRawPoints.length; i++) {
+            if (allRawPoints[i].t - allRawPoints[i - 1].t > 45 * 60 * 1000) {
+              if (batch.length >= 2) {
+                allActivities.push({
+                  startMs: batch[0].t, endMs: batch[batch.length - 1].t,
+                  mode: 'Ride', glyph: '🚗', points: batch,
+                });
+              }
+              batch = [allRawPoints[i]];
+            } else {
+              batch.push(allRawPoints[i]);
+            }
+          }
+          if (batch.length >= 2) {
+            allActivities.push({
+              startMs: batch[0].t, endMs: batch[batch.length - 1].t,
+              mode: 'Ride', glyph: '🚗', points: batch,
+            });
+          }
+        }
+
+        if (allActivities.length === 0) return false;
+
+        // Enrich sparse activity paths with accurate rawPoints inside each time window
+        if (allRawPoints.length > 0) {
+          const findIdx = (targetT) => {
+            let lo = 0, hi = allRawPoints.length;
+            while (lo < hi) {
+              const mid = (lo + hi) >> 1;
+              if (allRawPoints[mid].t < targetT) lo = mid + 1;
+              else hi = mid;
+            }
+            return lo;
+          };
+          for (const act of allActivities) {
+            let idx = findIdx(act.startMs);
+            while (idx < allRawPoints.length && allRawPoints[idx].t <= act.endMs) {
+              act.points.push(allRawPoints[idx]);
+              idx++;
+            }
+            act.points.sort((a, b) => a.t - b.t);
+          }
+        }
+
+        // Deduplicate overlapping segments across multiple accounts
+        allActivities.sort((a, b) => a.startMs - b.startMs);
+        const deduped = [];
+        for (const act of allActivities) {
+          let merged = false;
+          for (let i = deduped.length - 1; i >= Math.max(0, deduped.length - 12); i--) {
+            const ex = deduped[i];
+            const overlapMs = Math.max(0, Math.min(ex.endMs, act.endMs) - Math.max(ex.startMs, act.startMs));
+            const minDur = Math.max(1000, Math.min(ex.endMs - ex.startMs, act.endMs - act.startMs));
+            const nearStart =
+              Math.abs(ex.startMs - act.startMs) <= 90000 &&
+              haversineKm(ex.points[0].lat, ex.points[0].lng, act.points[0].lat, act.points[0].lng) <= 0.15;
+
+            if (overlapMs / minDur > 0.5 || nearStart) {
+              ex.startMs = Math.min(ex.startMs, act.startMs);
+              ex.endMs = Math.max(ex.endMs, act.endMs);
+              ex.points.push(...act.points);
+              ex.points.sort((a, b) => a.t - b.t);
+              merged = true;
+              break;
+            }
+          }
+          if (!merged) deduped.push(act);
+        }
+
+        // Infer Home coordinate from longest stay cluster or endpoint cluster
+        const homeClusters = [];
+        const addClusterSample = (lat, lng, weight) => {
+          for (const c of homeClusters) {
+            if (haversineKm(c.lat, c.lng, lat, lng) < 2.5) {
+              c.weight += weight;
+              return;
+            }
+          }
+          homeClusters.push({ lat, lng, weight });
+        };
+
+        if (allStays.length > 0) {
+          for (const st of allStays) addClusterSample(st.lat, st.lng, st.durMs);
+        }
+        for (const seg of deduped) {
+          addClusterSample(seg.points[0].lat, seg.points[0].lng, 3600000);
+          const lastPt = seg.points[seg.points.length - 1];
+          addClusterSample(lastPt.lat, lastPt.lng, 3600000);
+        }
+        homeClusters.sort((a, b) => b.weight - a.weight);
+        state.homeCoord = [homeClusters[0].lat, homeClusters[0].lng];
+        state.homeName = lookupNearestCity(state.homeCoord[0], state.homeCoord[1], 30) || 'Home';
+
+        // Cluster consecutive legs into logical trips (6-hour gap OR return-to-home boundary)
+        const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+        const clustered = [];
+        for (const seg of deduped) {
+          const last = clustered[clustered.length - 1];
+          let shouldMerge = false;
+          if (last && seg.startMs - last.endMs <= SIX_HOURS_MS) {
+            const lastEndPt = last.points[last.points.length - 1];
+            const returnedHome = haversineKm(lastEndPt.lat, lastEndPt.lng, state.homeCoord[0], state.homeCoord[1]) < 1.2;
+            const pauseMs = seg.startMs - last.endMs;
+            if (!(returnedHome && pauseMs > 45 * 60 * 1000)) {
+              shouldMerge = true;
+            }
+          }
+          if (shouldMerge) {
+            last.endMs = Math.max(last.endMs, seg.endMs);
+            last.points.push(...seg.points);
+            if (seg.mode === 'Flight') {
+              last.mode = 'Flight';
+              last.glyph = '✈️';
+            } else if (last.mode === 'Ride' && seg.mode !== 'Ride') {
+              last.mode = seg.mode;
+              last.glyph = seg.glyph;
+            }
+          } else {
+            clustered.push({ ...seg, points: [...seg.points] });
+          }
+        }
+
+        // Clean GPS jitter, simplify, Chaikin smooth, compute Haversine distance
+        const rawTrips = [];
+        for (const cl of clustered) {
+          cl.points.sort((a, b) => a.t - b.t);
+          const clean = [cl.points[0]];
+          for (let i = 1; i < cl.points.length; i++) {
+            const prev = clean[clean.length - 1];
+            const cur = cl.points[i];
+            const dist = haversineKm(prev.lat, prev.lng, cur.lat, cur.lng);
+            const dtHr = Math.max(0.0005, (cur.t - prev.t) / 3600000);
+            if (cl.mode !== 'Flight' && dist / dtHr > 280 && dist > 3) continue;
+            if (dist < 0.035) continue;
+            clean.push(cur);
+          }
+          if (clean.length < 2) continue;
+
+          let rawLatLng = clean.map((p) => [p.lat, p.lng]);
+          if (rawLatLng.length > 180) {
+            const step = Math.ceil(rawLatLng.length / 180);
+            const sub = [];
+            for (let i = 0; i < rawLatLng.length; i += step) sub.push(rawLatLng[i]);
+            if (sub[sub.length - 1] !== rawLatLng[rawLatLng.length - 1]) sub.push(rawLatLng[rawLatLng.length - 1]);
+            rawLatLng = sub;
+          }
+
+          let distKm = 0;
+          for (let i = 1; i < rawLatLng.length; i++) {
+            distKm += haversineKm(rawLatLng[i - 1][0], rawLatLng[i - 1][1], rawLatLng[i][0], rawLatLng[i][1]);
+          }
+          if (distKm < 1.5) continue;
+
+          const smoothed = chaikinSmooth(rawLatLng, 1);
+          const cumDist = [0];
+          let smoothGeo = 0;
+          for (let i = 1; i < smoothed.length; i++) {
+            smoothGeo += Math.max(0.0005, haversineKm(smoothed[i - 1][0], smoothed[i - 1][1], smoothed[i][0], smoothed[i][1]));
+            cumDist.push(smoothGeo);
+          }
+
+          rawTrips.push({
+            startMs: cl.startMs,
+            endMs: cl.endMs,
+            mode: cl.mode,
+            glyph: cl.glyph,
+            distanceKm: distKm,
+            waypoints: smoothed,
+            cumDist,
+            totalGeo: smoothGeo || 1,
+          });
+        }
+
+        if (rawTrips.length === 0) return false;
+        rawTrips.sort((a, b) => a.startMs - b.startMs);
+
+        // Dominant year & date span
+        const yearCounts = new Map();
+        for (const t of rawTrips) {
+          const y = new Date(t.startMs).getFullYear();
+          yearCounts.set(y, (yearCounts.get(y) || 0) + 1);
+        }
+        let domYear = new Date(rawTrips[0].startMs).getFullYear();
+        let maxYC = 0;
+        for (const [y, c] of yearCounts.entries()) {
+          if (c > maxYC) { maxYC = c; domYear = y; }
+        }
+        state.yearLabel = String(domYear);
+
+        const fmtShort = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const firstDate = fmtShort(rawTrips[0].startMs);
+        const lastDate = fmtShort(rawTrips[rawTrips.length - 1].endMs);
+        state.dateSpanText = firstDate === lastDate ? `${firstDate}, ${domYear}` : `${firstDate} – ${lastDate}, ${domYear}`;
+
+        // Smart round-trip destination naming (farthest waypoint from inferred Home)
+        const destCounts = new Map();
+        const allPts = [];
+        const fmtDateBadge = (t) => {
+          const d1 = fmtShort(t.startMs);
+          const d2 = fmtShort(t.endMs);
+          return d1 === d2 ? d1 : `${d1}–${new Date(t.endMs).getDate()}`;
+        };
+
+        const enriched = rawTrips.map((t, idx) => {
+          let farPt = t.waypoints[t.waypoints.length - 1];
+          let maxDistFromHome = -1;
+          let farFrac = 0.5;
+
+          for (let i = 0; i < t.waypoints.length; i++) {
+            const dFromHome = haversineKm(state.homeCoord[0], state.homeCoord[1], t.waypoints[i][0], t.waypoints[i][1]);
+            if (dFromHome > maxDistFromHome) {
+              maxDistFromHome = dFromHome;
+              farPt = t.waypoints[i];
+              farFrac = t.cumDist[i] / t.totalGeo;
+            }
+          }
+
+          const candidateCity = lookupNearestCity(farPt[0], farPt[1], 25);
+          const isDistinctDest =
+            candidateCity &&
+            candidateCity !== state.homeName &&
+            maxDistFromHome > 4.0;
+
+          const dateBadge = fmtDateBadge(t);
+          let title, routeDesc, shortLabel, destCity = null;
+
+          if (isDistinctDest) {
+            destCity = candidateCity;
+            title = `${destCity} Trip`;
+            routeDesc = `${state.homeName} ↔ ${destCity}`;
+            shortLabel = `${dateBadge} · ${destCity}`;
+            destCounts.set(destCity, (destCounts.get(destCity) || 0) + 1);
+          } else {
+            const kmRounded = Math.round(t.distanceKm);
+            title = `${kmRounded} km ${t.mode}`;
+            routeDesc = `${state.homeName} · ${t.distanceKm.toFixed(1)} km`;
+            shortLabel = `${dateBadge} · ${kmRounded} km`;
+          }
+
+          const bounds = computeBoundsCamera(t.waypoints, 0.16, 0.25);
+          t.waypoints.forEach((p) => allPts.push(p));
+
+          let visualOffsetPx = 0;
+          for (let j = 0; j < idx; j++) {
+            const prev = rawTrips[j];
+            const dS = haversineKm(t.waypoints[0][0], t.waypoints[0][1], prev.waypoints[0][0], prev.waypoints[0][1]);
+            const dE = haversineKm(
+              t.waypoints[t.waypoints.length - 1][0], t.waypoints[t.waypoints.length - 1][1],
+              prev.waypoints[prev.waypoints.length - 1][0], prev.waypoints[prev.waypoints.length - 1][1]
+            );
+            if (dS < 3.5 && dE < 3.5) {
+              visualOffsetPx = ((idx % 3) - 1) * 4;
+              break;
+            }
+          }
+
+          return {
+            ...t,
+            id: idx + 1,
+            dateBadge,
+            title,
+            routeDesc,
+            shortLabel,
+            destCity,
+            farPt,
+            farFrac,
+            color: ROUTE_PALETTE[idx % ROUTE_PALETTE.length],
+            visualOffsetPx,
+            camCenter: bounds.center,
+            camZoom: bounds.zoom,
+            followLead: t.distanceKm > 55,
+          };
+        });
+
+        // Adaptive Pacing: 1–8 trips get full 2.0s–24.5s; 9+ trips get Top 8 Hero + 4.0s Fast Montage
+        let heroTrips = [];
+        let montageTrips = [];
+
+        if (enriched.length <= 8) {
+          heroTrips = enriched;
+        } else {
+          const byDist = [...enriched].sort((a, b) => b.distanceKm - a.distanceKm);
+          const heroIds = new Set(byDist.slice(0, 8).map((t) => t.id));
+          heroTrips = enriched.filter((t) => heroIds.has(t.id));
+          montageTrips = enriched.filter((t) => !heroIds.has(t.id));
+        }
+
+        const heroEnd = montageTrips.length > 0 ? 20.5 : FINALE_START;
+        const heroSpan = heroEnd - INTRO_END;
+        const minSlot = Math.min(2.2, heroSpan / Math.max(1, heroTrips.length));
+        const extraSpan = Math.max(0, heroSpan - minSlot * heroTrips.length);
+        const weights = heroTrips.map((t) => Math.sqrt(Math.max(1, t.distanceKm)));
+        const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+
+        let cursor = INTRO_END;
+        heroTrips.forEach((t, i) => {
+          const dur = minSlot + (weights[i] / wSum) * extraSpan;
+          t.startTime = cursor;
+          t.endTime = cursor + dur;
+          t.isMontage = false;
+          cursor = t.endTime;
+        });
+
+        if (montageTrips.length > 0) {
+          const mDur = FINALE_START - 20.5;
+          const stagger = mDur / Math.max(1, montageTrips.length + 1);
+          montageTrips.forEach((t, i) => {
+            t.startTime = 20.5 + i * stagger * 0.65;
+            t.endTime = Math.min(FINALE_START, t.startTime + Math.max(1.2, stagger * 1.8));
+            t.isMontage = true;
+          });
+        }
+
+        // Place Labels: Home + distinct destination cities from hero trips
+        const labels = [{ name: state.homeName, coord: state.homeCoord, appearAt: 0.2 }];
+        const seenLabel = new Set([state.homeName]);
+        for (const t of heroTrips) {
+          if (t.destCity && !seenLabel.has(t.destCity)) {
+            seenLabel.add(t.destCity);
+            labels.push({
+              name: t.destCity,
+              coord: t.farPt,
+              appearAt: lerp(t.startTime, t.endTime, clamp(t.farFrac, 0.2, 0.85)),
+            });
+          }
+        }
+
+        // Top Destination (excluding Home)
+        let topDest = `${enriched.length} Routes`;
+        let topCnt = 0;
+        for (const [city, cnt] of destCounts.entries()) {
+          if (cnt > topCnt) {
+            topCnt = cnt;
+            topDest = cnt > 1 ? `${city} · ${cnt}x` : city;
+          }
+        }
+
+        const finaleBounds = computeBoundsCamera(allPts, 0.14, 0.26);
+
+        state.trips = enriched;
+        state.heroTrips = heroTrips;
+        state.montageTrips = montageTrips;
+        state.labels = labels;
+        state.totalKm = enriched.reduce((s, t) => s + t.distanceKm, 0);
+        state.topDestText = topDest;
+        state.finaleCenter = finaleBounds.center;
+        state.finaleZoom = finaleBounds.zoom;
+        state.homeZoom = clamp(finaleBounds.zoom + 1.4, 9.5, 12.2);
+
+        return true;
+      }
+
+      // =========================================================================
+      // 7. PRO AUDIO WAVEFORM TIMELINE TRIMMER (CAPCUT / REELS STYLE)
+      // =========================================================================
+      const waveformScroll = document.getElementById('waveformScroll');
+      const waveformTrack = document.getElementById('waveformTrack');
+      const waveformCanvas = document.getElementById('waveformCanvas');
+      const clipWindowEl = document.getElementById('clipWindow');
+      const clipWindowPill = document.getElementById('clipWindowPill');
+      const dimLeftEl = document.getElementById('dimLeft');
+      const dimRightEl = document.getElementById('dimRight');
+      const audioPlayheadEl = document.getElementById('audioPlayhead');
+
+      function getClipDuration() {
+        return Math.min(DURATION, state.audioDuration || DURATION);
+      }
+
+      /** Compute normalized peak array from decoded AudioBuffer */
+      function computeAudioPeaks(audioBuffer, numBars = 600) {
+        const ch0 = audioBuffer.getChannelData(0);
+        const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : null;
+        const len = ch0.length;
+        const blockSize = Math.max(1, Math.floor(len / numBars));
+        const peaks = new Float32Array(numBars);
+        let maxPeak = 0.001;
+
+        for (let i = 0; i < numBars; i++) {
+          const start = i * blockSize;
+          const end = Math.min(len, start + blockSize);
+          const step = Math.max(1, Math.floor((end - start) / 48));
+          let sumSq = 0;
+          let count = 0;
+          for (let j = start; j < end; j += step) {
+            const v = ch1 ? (Math.abs(ch0[j]) + Math.abs(ch1[j])) * 0.5 : Math.abs(ch0[j]);
+            sumSq += v * v;
+            count++;
+          }
+          const rms = Math.sqrt(sumSq / Math.max(1, count));
+          peaks[i] = rms;
+          if (rms > maxPeak) maxPeak = rms;
+        }
+        for (let i = 0; i < numBars; i++) {
+          peaks[i] = clamp(peaks[i] / maxPeak, 0.06, 1.0);
+        }
+        return peaks;
+      }
+
+      /** Render high-DPI monochrome vertical amplitude bars on waveformCanvas */
+      function drawWaveform() {
+        if (!state.audioPeaks || !state.audioDuration) return;
+
+        const baseW = Math.max(260, waveformScroll.clientWidth || 360);
+        const trackW = Math.round(baseW * state.audioZoom);
+        const trackH = 88;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        waveformTrack.style.width = `${trackW}px`;
+        waveformCanvas.width = Math.round(trackW * dpr);
+        waveformCanvas.height = Math.round(trackH * dpr);
+
+        const wCtx = waveformCanvas.getContext('2d');
+        wCtx.scale(dpr, dpr);
+        wCtx.fillStyle = '#000000';
+        wCtx.fillRect(0, 0, trackW, trackH);
+
+        // Subtle center baseline
+        wCtx.fillStyle = '#27272a';
+        wCtx.fillRect(0, trackH / 2 - 0.5, trackW, 1);
+
+        // Draw crisp monochrome vertical bars
+        const barW = 2.5;
+        const gap = 2;
+        const stride = barW + gap;
+        const totalBars = Math.floor(trackW / stride);
+        const peaks = state.audioPeaks;
+
+        for (let i = 0; i < totalBars; i++) {
+          const peakIdx = Math.min(peaks.length - 1, Math.floor((i / totalBars) * peaks.length));
+          const amp = peaks[peakIdx];
+          const barH = Math.max(4, amp * (trackH - 22));
+          const x = i * stride + 1;
+          const y = (trackH - barH) / 2;
+
+          wCtx.fillStyle = '#e4e4e7';
+          wCtx.fillRect(x, y, barW, barH);
+        }
+
+        updateClipWindowVisuals();
+      }
+
+      /** Sync draggable 28s selection window, dimmed regions, and time readouts */
+      function updateClipWindowVisuals() {
+        if (!state.audioDuration) return;
+        const dur = state.audioDuration;
+        const clipDur = getClipDuration();
+        const maxStart = Math.max(0, dur - clipDur);
+        state.audioStartSec = clamp(state.audioStartSec, 0, maxStart);
+
+        const trackW = waveformTrack.clientWidth || 360;
+        const leftPx = (state.audioStartSec / dur) * trackW;
+        const widthPx = Math.max(28, (clipDur / dur) * trackW);
+        const clampedLeft = clamp(leftPx, 0, Math.max(0, trackW - widthPx));
+
+        clipWindowEl.style.left = `${clampedLeft}px`;
+        clipWindowEl.style.width = `${widthPx}px`;
+        dimLeftEl.style.width = `${clampedLeft}px`;
+        dimRightEl.style.width = `${Math.max(0, trackW - (clampedLeft + widthPx))}px`;
+
+        clipWindowPill.textContent = `${clipDur.toFixed(1)}s Clip`;
+        document.getElementById('audioStartReadout').textContent = formatMMSSDec(state.audioStartSec);
+        document.getElementById('audioEndReadout').textContent = formatMMSSDec(state.audioStartSec + clipDur);
+      }
+
+      /** Stop Web Audio preview playback & hide playhead */
+      function stopAudioPreview() {
+        state.audioPreviewPlaying = false;
+        if (state.audioPreviewRaf) {
+          cancelAnimationFrame(state.audioPreviewRaf);
+          state.audioPreviewRaf = null;
+        }
+        if (state.audioPreviewSrc) {
+          try { state.audioPreviewSrc.stop(); } catch (_) {}
+          try { state.audioPreviewSrc.disconnect(); } catch (_) {}
+          state.audioPreviewSrc = null;
+        }
+        if (state.audioPreviewCtx) {
+          try { state.audioPreviewCtx.close(); } catch (_) {}
+          state.audioPreviewCtx = null;
+        }
+        audioPlayheadEl.classList.add('hidden');
+        document.getElementById('audioPlayIcon').classList.remove('hidden');
+        document.getElementById('audioPauseIcon').classList.add('hidden');
+        document.getElementById('audioPreviewLabel').textContent = 'Preview';
+      }
+
+      /** Play the exact selected 28s slice with live animated playhead */
+      function startAudioPreview() {
+        if (!state.audioDecoded) return;
+        stopAudioPreview();
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          showToast('Web Audio playback is not supported in this browser.', 'error');
+          return;
+        }
+
+        const audioCtx = new AudioCtx();
+        const src = audioCtx.createBufferSource();
+        src.buffer = state.audioDecoded;
+
+        const gain = audioCtx.createGain();
+        const clipDur = getClipDuration();
+        gain.gain.setValueAtTime(0.9, audioCtx.currentTime);
+        if (state.audioFadeOut && clipDur > 1.5) {
+          gain.gain.setValueAtTime(0.9, audioCtx.currentTime + clipDur - 1.5);
+          gain.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + clipDur);
+        }
+
+        src.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        state.audioPreviewCtx = audioCtx;
+        state.audioPreviewSrc = src;
+        state.audioPreviewPlaying = true;
+        state.audioPreviewStartPerf = performance.now();
+
+        document.getElementById('audioPlayIcon').classList.add('hidden');
+        document.getElementById('audioPauseIcon').classList.remove('hidden');
+        document.getElementById('audioPreviewLabel').textContent = 'Pause';
+        audioPlayheadEl.classList.remove('hidden');
+
+        src.onended = () => {
+          if (state.audioPreviewSrc === src) stopAudioPreview();
+        };
+        src.start(0, state.audioStartSec, clipDur);
+
+        function tickPlayhead() {
+          if (!state.audioPreviewPlaying) return;
+          const elapsed = (performance.now() - state.audioPreviewStartPerf) / 1000;
+          if (elapsed >= clipDur) {
+            stopAudioPreview();
+            return;
+          }
+          const trackW = waveformTrack.clientWidth || 360;
+          const posSec = state.audioStartSec + elapsed;
+          const xPx = (posSec / state.audioDuration) * trackW;
+          audioPlayheadEl.style.left = `${xPx}px`;
+          state.audioPreviewRaf = requestAnimationFrame(tickPlayhead);
+        }
+        state.audioPreviewRaf = requestAnimationFrame(tickPlayhead);
+      }
+
+      function clearAudioState() {
+        stopAudioPreview();
+        state.audioFile = null;
+        state.audioDecoded = null;
+        state.audioPeaks = null;
+        state.audioDuration = 0;
+        state.audioStartSec = 0;
+        state.audioZoom = 1;
+        document.getElementById('audioEditorPanel').classList.add('hidden');
+        document.getElementById('audioEditorPanel').classList.remove('flex');
+        document.getElementById('btnPickAudio').classList.remove('hidden');
+        document.querySelectorAll('.zoom-btn').forEach((b) => {
+          const z = Number(b.dataset.zoom);
+          b.className = z === 1
+            ? 'zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white text-black transition cursor-pointer'
+            : 'zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold text-zinc-400 hover:text-white transition cursor-pointer';
+        });
+      }
+
+      // Pointer drag on 28s Clip Window (mobile touch + desktop mouse)
+      let isDraggingClip = false;
+      let dragStartClientX = 0;
+      let dragOriginStartSec = 0;
+
+      clipWindowEl.addEventListener('pointerdown', (e) => {
+        if (!state.audioDuration) return;
+        e.preventDefault();
+        e.stopPropagation();
+        isDraggingClip = true;
+        dragStartClientX = e.clientX;
+        dragOriginStartSec = state.audioStartSec;
+        clipWindowEl.setPointerCapture(e.pointerId);
+      });
+
+      clipWindowEl.addEventListener('pointermove', (e) => {
+        if (!isDraggingClip || !state.audioDuration) return;
+        const trackW = waveformTrack.clientWidth || 360;
+        const deltaPx = e.clientX - dragStartClientX;
+        const deltaSec = (deltaPx / trackW) * state.audioDuration;
+        const maxStart = Math.max(0, state.audioDuration - getClipDuration());
+        state.audioStartSec = clamp(dragOriginStartSec + deltaSec, 0, maxStart);
+        updateClipWindowVisuals();
+      });
+
+      function finishClipDrag(e) {
+        if (!isDraggingClip) return;
+        isDraggingClip = false;
+        try { clipWindowEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (state.audioPreviewPlaying) startAudioPreview();
+      }
+      clipWindowEl.addEventListener('pointerup', finishClipDrag);
+      clipWindowEl.addEventListener('pointercancel', finishClipDrag);
+
+      // Tap / Click anywhere on waveform canvas to jump 28s clip window there
+      waveformCanvas.addEventListener('click', (e) => {
+        if (!state.audioDuration || isDraggingClip) return;
+        const rect = waveformCanvas.getBoundingClientRect();
+        const clickX = clamp(e.clientX - rect.left, 0, rect.width);
+        const clickSec = (clickX / rect.width) * state.audioDuration;
+        const clipDur = getClipDuration();
+        const maxStart = Math.max(0, state.audioDuration - clipDur);
+        state.audioStartSec = clamp(clickSec - clipDur / 2, 0, maxStart);
+        updateClipWindowVisuals();
+        if (state.audioPreviewPlaying) startAudioPreview();
+      });
+
+      // Zoom buttons (1x, 2x, 4x)
+      document.querySelectorAll('.zoom-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const z = Number(btn.dataset.zoom) || 1;
+          state.audioZoom = z;
+          document.querySelectorAll('.zoom-btn').forEach((b) => {
+            const active = Number(b.dataset.zoom) === z;
+            b.className = active
+              ? 'zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white text-black transition cursor-pointer'
+              : 'zoom-btn px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold text-zinc-400 hover:text-white transition cursor-pointer';
+          });
+          drawWaveform();
+          // Keep selected clip centered in scroll viewport when zooming
+          const trackW = waveformTrack.clientWidth || 360;
+          const targetCenter = ((state.audioStartSec + getClipDuration() / 2) / Math.max(1, state.audioDuration)) * trackW;
+          waveformScroll.scrollLeft = Math.max(0, targetCenter - waveformScroll.clientWidth / 2);
+        });
+      });
+
+      // Fade-out toggle
+      const btnFadeToggle = document.getElementById('btnFadeToggle');
+      const fadeToggleKnob = document.getElementById('fadeToggleKnob');
+      btnFadeToggle.addEventListener('click', () => {
+        state.audioFadeOut = !state.audioFadeOut;
+        btnFadeToggle.setAttribute('aria-checked', String(state.audioFadeOut));
+        if (state.audioFadeOut) {
+          btnFadeToggle.classList.replace('bg-zinc-800', 'bg-white');
+          fadeToggleKnob.classList.replace('bg-zinc-400', 'bg-black');
+          fadeToggleKnob.classList.replace('translate-x-0.5', 'translate-x-4');
+        } else {
+          btnFadeToggle.classList.replace('bg-white', 'bg-zinc-800');
+          fadeToggleKnob.classList.replace('bg-black', 'bg-zinc-400');
+          fadeToggleKnob.classList.replace('translate-x-4', 'translate-x-0.5');
+        }
+      });
+
+      document.getElementById('btnAudioPreview').addEventListener('click', () => {
+        if (state.audioPreviewPlaying) stopAudioPreview();
+        else startAudioPreview();
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.audioPeaks && !stateEls.ready.classList.contains('hidden')) {
+          drawWaveform();
+        }
+      });
+
+      // =========================================================================
+      // 8. OPENSTREETMAP PRIMARY + ESRI SILENT FALLBACK TILE PRELOADER
+      // =========================================================================
+      const tileCache = new Map();
+      const tileQueue = [];
+      let activeTileFetches = 0;
+      const MAX_CONCURRENT_TILES = 6;
+
+      function loadImageWithTimeout(url, timeoutMs) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(ok ? img : null);
+          };
+          const timer = setTimeout(() => {
+            img.onload = null;
+            img.onerror = null;
+            finish(false);
+          }, timeoutMs);
+          img.onload = () => finish(true);
+          img.onerror = () => finish(false);
+          img.src = url;
+        });
+      }
+
+      function processTileQueue() {
+        while (activeTileFetches < MAX_CONCURRENT_TILES && tileQueue.length > 0) {
+          const job = tileQueue.shift();
+          if (state.cancelRequested) {
+            job.entry.status = 'error';
+            job.resolve(false);
+            continue;
+          }
+          activeTileFetches++;
+
+          const osmUrl = OSM_TILE_URL
+            .replace('{z}', job.z)
+            .replace('{x}', job.x)
+            .replace('{y}', job.y);
+          const esriUrl = ESRI_TILE_URL
+            .replace('{z}', job.z)
+            .replace('{y}', job.y)
+            .replace('{x}', job.x);
+
+          (async () => {
+            let img = await loadImageWithTimeout(osmUrl, TILE_TIMEOUT_MS);
+            if (!img && !state.cancelRequested) {
+              img = await loadImageWithTimeout(esriUrl, TILE_TIMEOUT_MS);
+            }
+            if (img) {
+              job.entry.img = img;
+              job.entry.status = 'loaded';
+              job.resolve(true);
+            } else {
+              job.entry.status = 'error';
+              job.resolve(false);
+            }
+            activeTileFetches--;
+            processTileQueue();
+          })();
+        }
+      }
+
+      function requestTile(z, x, y) {
+        const maxTile = Math.pow(2, z);
+        if (y < 0 || y >= maxTile) return null;
+        const wrappedX = ((x % maxTile) + maxTile) % maxTile;
+        const key = `${z}/${wrappedX}/${y}`;
+        if (tileCache.has(key)) return tileCache.get(key);
+
+        let resolveFn;
+        const promise = new Promise((res) => { resolveFn = res; });
+        const entry = { img: null, status: 'loading', promise };
+        tileCache.set(key, entry);
+        tileQueue.push({ z, x: wrappedX, y, entry, resolve: resolveFn });
+        processTileQueue();
+        return entry;
+      }
+
+      function getVisibleTileCoords(cam) {
+        const baseZoom = clamp(Math.floor(cam.zoom), 2, TILE_MAX_ZOOM);
+        const zoomScale = Math.pow(2, cam.zoom - baseZoom);
+        const tileSize = 256 * zoomScale;
+
+        const centerTileX = lngToTileX(cam.lng, baseZoom);
+        const centerTileY = latToTileY(cam.lat, baseZoom);
+
+        const halfTilesX = Math.ceil(CANVAS_W / 2 / tileSize) + 1;
+        const halfTilesY = Math.ceil(CANVAS_H / 2 / tileSize) + 1;
+
+        const minX = Math.floor(centerTileX) - halfTilesX;
+        const maxX = Math.floor(centerTileX) + halfTilesX;
+        const minY = Math.floor(centerTileY) - halfTilesY;
+        const maxY = Math.floor(centerTileY) + halfTilesY;
+
+        const list = [];
+        for (let ty = minY; ty <= maxY; ty++) {
+          for (let tx = minX; tx <= maxX; tx++) {
+            list.push({
+              z: baseZoom,
+              x: tx,
+              y: ty,
+              drawX: CANVAS_W / 2 + (tx - centerTileX) * tileSize,
+              drawY: CANVAS_H / 2 + (ty - centerTileY) * tileSize,
+              tileSize,
+            });
+          }
+        }
+        return list;
+      }
+
+      async function preloadCameraTiles(onProgress) {
+        const needed = new Map();
+        const addTile = (z, x, y) => {
+          const maxTile = Math.pow(2, z);
+          if (y < 0 || y >= maxTile || z < 2) return;
+          const wx = ((x % maxTile) + maxTile) % maxTile;
+          const key = `${z}/${wx}/${y}`;
+          if (!needed.has(key)) needed.set(key, { z, x: wx, y });
+        };
+
+        for (let t = 0; t <= DURATION; t += 0.25) {
+          const cam = getCameraState(t);
+          const tiles = getVisibleTileCoords(cam);
+          for (const tile of tiles) {
+            addTile(tile.z, tile.x, tile.y);
+            if (tile.z > 2) addTile(tile.z - 1, Math.floor(tile.x / 2), Math.floor(tile.y / 2));
+          }
+        }
+
+        const list = Array.from(needed.values());
+        const total = list.length || 1;
+        let done = 0;
+
+        await Promise.all(
+          list.map((tile) => {
+            if (state.cancelRequested) return Promise.resolve();
+            const entry = requestTile(tile.z, tile.x, tile.y);
+            if (!entry) {
+              done++;
+              onProgress(done / total, done, total);
+              return Promise.resolve();
+            }
+            return entry.promise.then(() => {
+              done++;
+              if (!state.cancelRequested) onProgress(done / total, done, total);
+            });
+          })
+        );
+      }
+
+      function drawFallbackGrid(ctx, cam) {
+        ctx.save();
+        ctx.strokeStyle = TILE_GRID_COLOR;
+        ctx.lineWidth = 1;
+        const stepDeg = cam.zoom > 11 ? 0.05 : 0.2;
+        const startLat = Math.floor((cam.lat - 2) / stepDeg) * stepDeg;
+        const startLng = Math.floor((cam.lng - 2) / stepDeg) * stepDeg;
+        ctx.beginPath();
+        for (let lat = startLat; lat <= cam.lat + 2; lat += stepDeg) {
+          const p1 = projectToCanvas(lat, cam.lng - 2, cam);
+          const p2 = projectToCanvas(lat, cam.lng + 2, cam);
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+        }
+        for (let lng = startLng; lng <= cam.lng + 2; lng += stepDeg) {
+          const p1 = projectToCanvas(cam.lat - 2, lng, cam);
+          const p2 = projectToCanvas(cam.lat + 2, lng, cam);
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawParentFallback(ctx, z, tx, ty, drawX, drawY, tileSize) {
+        for (let dz = 1; dz <= 3; dz++) {
+          const pz = z - dz;
+          if (pz < 2) break;
+          const factor = Math.pow(2, dz);
+          const ptx = Math.floor(tx / factor);
+          const pty = Math.floor(ty / factor);
+          const maxTile = Math.pow(2, pz);
+          const wrappedX = ((ptx % maxTile) + maxTile) % maxTile;
+          const parent = tileCache.get(`${pz}/${wrappedX}/${pty}`);
+          if (parent && parent.status === 'loaded' && parent.img) {
+            const subX = ((tx % factor) + factor) % factor;
+            const subY = ((ty % factor) + factor) % factor;
+            const sw = parent.img.width / factor;
+            const sh = parent.img.height / factor;
+            ctx.drawImage(
+              parent.img,
+              subX * sw, subY * sh, sw, sh,
+              drawX, drawY, tileSize + 0.6, tileSize + 0.6
+            );
+            return;
+          }
+        }
+      }
+
+      function drawMapTiles(ctx, cam) {
+        ctx.fillStyle = TILE_BG;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        drawFallbackGrid(ctx, cam);
+
+        const tiles = getVisibleTileCoords(cam);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        for (const t of tiles) {
+          const entry = requestTile(t.z, t.x, t.y);
+          if (entry && entry.status === 'loaded' && entry.img) {
+            ctx.drawImage(entry.img, t.drawX, t.drawY, t.tileSize + 0.6, t.tileSize + 0.6);
+          } else {
+            drawParentFallback(ctx, t.z, t.x, t.y, t.drawX, t.drawY, t.tileSize);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 9. CAMERA CHOREOGRAPHY & 9:16 CANVAS RENDERER
+      // =========================================================================
+      function sampleTripAtProgress(trip, p) {
+        const progress = clamp(p, 0, 1);
+        const pts = trip.waypoints;
+        if (progress <= 0) return { points: [pts[0]], lead: pts[0] };
+        if (progress >= 1) return { points: pts, lead: pts[pts.length - 1] };
+
+        const targetDist = progress * trip.totalGeo;
+        const out = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          if (trip.cumDist[i] <= targetDist) {
+            out.push(pts[i]);
+          } else {
+            const segLen = trip.cumDist[i] - trip.cumDist[i - 1];
+            const segT = segLen > 0 ? (targetDist - trip.cumDist[i - 1]) / segLen : 0;
+            const lead = [lerp(pts[i - 1][0], pts[i][0], segT), lerp(pts[i - 1][1], pts[i][1], segT)];
+            out.push(lead);
+            return { points: out, lead };
+          }
+        }
+        return { points: out, lead: out[out.length - 1] };
+      }
+
+      function getCameraState(t) {
+        const heroes = state.heroTrips;
+
+        // 0.0s - 2.0s Intro zoom-in on Home pin
+        if (t <= INTRO_END) {
+          const u = easeInOutCubic(t / INTRO_END);
+          return {
+            lat: state.homeCoord[0],
+            lng: state.homeCoord[1],
+            zoom: lerp(state.homeZoom - 1.3, state.homeZoom, u),
+          };
+        }
+
+        // Hero Trips with Drone Zoom-Out Arc between trips
+        for (let i = 0; i < heroes.length; i++) {
+          const trip = heroes[i];
+          if (t >= trip.startTime && t < trip.endTime) {
+            const dur = trip.endTime - trip.startTime;
+            const localT = clamp((t - trip.startTime) / dur, 0, 1);
+
+            let prevLat = state.homeCoord[0];
+            let prevLng = state.homeCoord[1];
+            let prevZoom = state.homeZoom;
+            if (i > 0) {
+              prevLat = heroes[i - 1].camCenter[0];
+              prevLng = heroes[i - 1].camCenter[1];
+              prevZoom = heroes[i - 1].camZoom;
+            }
+
+            let targetLat = trip.camCenter[0];
+            let targetLng = trip.camCenter[1];
+            let targetZoom = trip.camZoom;
+
+            if (trip.followLead) {
+              const sampled = sampleTripAtProgress(trip, localT);
+              targetLat = lerp(trip.camCenter[0], sampled.lead[0], 0.35);
+              targetLng = lerp(trip.camCenter[1], sampled.lead[1], 0.42);
+              targetZoom = trip.camZoom + Math.sin(localT * Math.PI) * 0.25;
+            }
+
+            const blendDur = Math.min(1.15, dur * 0.35);
+            const blendRaw = clamp((t - trip.startTime) / blendDur, 0, 1);
+            const blendT = easeInOutCubic(blendRaw);
+            const droneArc = Math.sin(blendRaw * Math.PI) * 0.45;
+
+            return {
+              lat: lerp(prevLat, targetLat, blendT),
+              lng: lerp(prevLng, targetLng, blendT),
+              zoom: lerp(prevZoom, targetZoom, blendT) - droneArc,
+            };
+          }
+        }
+
+        // Fast Montage (20.5s - 24.5s) if 9+ trips
+        if (state.montageTrips.length > 0 && t < FINALE_START) {
+          const lastHero = heroes[heroes.length - 1];
+          const u = easeInOutCubic((t - 20.5) / 1.8);
+          return {
+            lat: lerp(lastHero.camCenter[0], state.finaleCenter[0], u),
+            lng: lerp(lastHero.camCenter[1], state.finaleCenter[1], u),
+            zoom: lerp(lastHero.camZoom, state.finaleZoom, u),
+          };
+        }
+
+        // Finale (24.5s - 28.0s)
+        const lastRef = state.montageTrips.length > 0
+          ? { camCenter: state.finaleCenter, camZoom: state.finaleZoom }
+          : heroes[heroes.length - 1];
+        const u = easeInOutCubic((t - FINALE_START) / 2.0);
+        return {
+          lat: lerp(lastRef.camCenter[0], state.finaleCenter[0], u),
+          lng: lerp(lastRef.camCenter[1], state.finaleCenter[1], u),
+          zoom: lerp(lastRef.camZoom, state.finaleZoom, u),
+        };
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function drawRoutePolyline(ctx, points, cam, color, isActive, isFinale, offsetPx = 0) {
+        if (points.length < 2) return;
+        const projected = points.map((pt) => {
+          const p = projectToCanvas(pt[0], pt[1], cam);
+          return { x: p.x + offsetPx, y: p.y + offsetPx };
+        });
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = isActive ? 1.0 : isFinale ? 0.92 : 0.45;
+
+        ctx.beginPath();
+        ctx.moveTo(projected[0].x, projected[0].y);
+        for (let i = 1; i < projected.length; i++) ctx.lineTo(projected[i].x, projected[i].y);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isActive ? 11 : isFinale ? 8 : 6;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isActive ? 22 : isFinale ? 14 : 8;
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = isActive ? '#ffffff' : color;
+        ctx.lineWidth = isActive ? 3.5 : isFinale ? 2.8 : 2.2;
+        ctx.globalAlpha = isActive ? 0.95 : isFinale ? 0.95 : 0.65;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLeadMarker(ctx, leadCoord, cam, trip, t, offsetPx = 0) {
+        const p = projectToCanvas(leadCoord[0], leadCoord[1], cam);
+        const x = p.x + offsetPx;
+        const y = p.y + offsetPx;
+        const pulse = (Math.sin(t * 7.5) + 1) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, 16 + pulse * 14, 0, Math.PI * 2);
+        ctx.fillStyle = trip.color;
+        ctx.globalAlpha = 0.25 * (1 - pulse * 0.6);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, 13, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.shadowColor = trip.color;
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = trip.color;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(trip.glyph, x, y + 0.5);
+        ctx.restore();
+      }
+
+      function drawHomePin(ctx, cam, t) {
+        const p = projectToCanvas(state.homeCoord[0], state.homeCoord[1], cam);
+        const pulse = (Math.sin(t * 5) + 1) / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 12 + pulse * 18, 0, Math.PI * 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.65 * (1 - pulse);
+        ctx.stroke();
+
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 14;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawPlaceLabels(ctx, cam, t) {
+        ctx.save();
+        ctx.font = '600 13px Inter, sans-serif';
+        ctx.textBaseline = 'middle';
+        const placedBoxes = [];
+
+        for (const lbl of state.labels) {
+          if (t < lbl.appearAt) continue;
+          const fade = clamp((t - lbl.appearAt) / 0.5, 0, 1);
+          const p = projectToCanvas(lbl.coord[0], lbl.coord[1], cam);
+          if (p.x < -80 || p.x > CANVAS_W + 80 || p.y < 180 || p.y > CANVAS_H - 220) continue;
+
+          const textW = ctx.measureText(lbl.name).width;
+          const pillW = textW + 20;
+          const pillH = 26;
+          const bx = p.x - pillW / 2;
+          let by = p.y - 34;
+
+          let overlaps = placedBoxes.some(
+            (b) => bx < b.x + b.w + 6 && bx + pillW + 6 > b.x && by < b.y + b.h + 4 && by + pillH + 4 > b.y
+          );
+          if (overlaps) by = p.y + 14;
+          overlaps = placedBoxes.some(
+            (b) => bx < b.x + b.w + 6 && bx + pillW + 6 > b.x && by < b.y + b.h + 4 && by + pillH + 4 > b.y
+          );
+          if (overlaps) continue;
+
+          placedBoxes.push({ x: bx, y: by, w: pillW, h: pillH });
+
+          ctx.globalAlpha = fade;
+          roundRectPath(ctx, bx, by, pillW, pillH, 13);
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.86)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.fillText(lbl.name, p.x, by + pillH / 2 + 0.5);
+        }
+        ctx.restore();
+      }
+
+      function drawVignettes(ctx) {
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 350);
+        topGrad.addColorStop(0, 'rgba(6, 9, 15, 0.94)');
+        topGrad.addColorStop(0.55, 'rgba(6, 9, 15, 0.65)');
+        topGrad.addColorStop(1, 'rgba(6, 9, 15, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, CANVAS_W, 350);
+
+        const botGrad = ctx.createLinearGradient(0, CANVAS_H - 360, 0, CANVAS_H);
+        botGrad.addColorStop(0, 'rgba(6, 9, 15, 0)');
+        botGrad.addColorStop(0.45, 'rgba(6, 9, 15, 0.64)');
+        botGrad.addColorStop(1, 'rgba(6, 9, 15, 0.94)');
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, CANVAS_H - 360, CANVAS_W, 360);
+      }
+
+      function computeCurrentDistanceKm(t) {
+        let sum = 0;
+        for (const trip of state.trips) {
+          if (t >= trip.endTime) sum += trip.distanceKm;
+          else if (t > trip.startTime) {
+            const p = clamp((t - trip.startTime) / (trip.endTime - trip.startTime), 0, 1);
+            sum += trip.distanceKm * p;
+          }
+        }
+        return sum;
+      }
+
+      function getActiveHeroTrip(t) {
+        for (const trip of state.heroTrips) {
+          if (t >= trip.startTime && t < trip.endTime) return trip;
+        }
+        return null;
+      }
+
+      function drawTopHUD(ctx, t, activeTrip, currentKm) {
+        ctx.save();
+        const padX = 40;
+        let y = 52;
+
+        // 1. Pill badge: YYYY TRAVEL LOG
+        const badgeText = `${state.yearLabel} TRAVEL LOG`;
+        ctx.font = '800 13px Inter, sans-serif';
+        const bw = ctx.measureText(badgeText).width + 28;
+        roundRectPath(ctx, padX, y, bw, 28, 14);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, padX + 14, y + 14.5);
+
+        // 2. Large bold JetBrains Mono tabular KM counter
+        y += 74;
+        const kmStr = currentKm.toFixed(1);
+        ctx.font = '800 66px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 16;
+        ctx.fillText(kmStr, padX, y);
+        const kmW = ctx.measureText(kmStr).width;
+
+        ctx.font = '700 26px Inter, sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('km', padX + kmW + 10, y + 12);
+        ctx.shadowBlur = 0;
+
+        // 3. Intro / Active Trip / Montage / Finale Header
+        y += 52;
+        if (t < INTRO_END) {
+          ctx.globalAlpha = easeOutCubic(clamp(t / 1.0, 0, 1));
+          ctx.font = '800 28px Inter, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 10;
+          ctx.fillText(`${state.yearLabel} IN MOTION`, padX, y);
+
+          ctx.font = '600 16px Inter, sans-serif';
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 8;
+          ctx.fillText(`Starting from ${state.homeName}`, padX, y + 32);
+        } else if (activeTrip) {
+          const pop = easeOutCubic(clamp((t - activeTrip.startTime) / 0.35, 0, 1));
+          const yOff = lerp(8, 0, pop);
+          ctx.globalAlpha = pop;
+
+          ctx.font = '800 26px Inter, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 10;
+          ctx.fillText(activeTrip.title, padX, y + yOff);
+          ctx.shadowBlur = 0;
+
+          const pillText = `${activeTrip.dateBadge} · ${activeTrip.routeDesc} · ${activeTrip.mode}`;
+          ctx.font = '600 14px Inter, sans-serif';
+          const pw = Math.min(CANVAS_W - padX * 2, ctx.measureText(pillText).width + 28);
+          roundRectPath(ctx, padX, y + 20 + yOff, pw, 32, 16);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = activeTrip.color;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(pillText, padX + 14, y + 36.5 + yOff);
+        } else if (t < FINALE_START && state.montageTrips.length > 0) {
+          ctx.font = '800 26px Inter, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 10;
+          ctx.fillText(`+${state.montageTrips.length} More Journeys`, padX, y);
+
+          ctx.font = '600 16px Inter, sans-serif';
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 8;
+          ctx.fillText('Fast-forward montage · Every mile counted', padX, y + 30);
+        } else {
+          ctx.globalAlpha = easeOutCubic(clamp((t - FINALE_START) / 0.8, 0, 1));
+          ctx.font = '800 28px Inter, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 10;
+          ctx.fillText(`${state.yearLabel} Full-Year Summary`, padX, y);
+
+          ctx.font = '600 16px Inter, sans-serif';
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.94)';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = 8;
+          ctx.fillText(`${state.trips.length} Trips · All Routes`, padX, y + 32);
+        }
+        ctx.restore();
+      }
+
+      function drawFinaleCard(ctx, t) {
+        if (t < FINALE_START) return;
+        const u = easeOutCubic(clamp((t - FINALE_START) / 0.9, 0, 1));
+        const cardW = CANVAS_W - 80;
+        const cardH = 196;
+        const x = 40;
+        const y = lerp(CANVAS_H - 225, CANVAS_H - 265, u);
+
+        ctx.save();
+        ctx.globalAlpha = u;
+
+        roundRectPath(ctx, x, y, cardW, cardH, 24);
+        ctx.fillStyle = 'rgba(10, 15, 26, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        const stats = [
+          { label: 'TOTAL TRIPS', value: `${state.trips.length} Trips` },
+          { label: 'TOTAL DISTANCE', value: `${state.totalKm.toFixed(1)} km` },
+          { label: 'DATE SPAN', value: state.dateSpanText },
+          { label: 'TOP DESTINATION', value: state.topDestText },
+        ];
+
+        const colW = (cardW - 48) / 2;
+        stats.forEach((st, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          const sx = x + 28 + col * colW;
+          const sy = y + 42 + row * 82;
+
+          ctx.font = '700 11px Inter, sans-serif';
+          ctx.fillStyle = '#94a3b8';
+          ctx.textAlign = 'left';
+          ctx.fillText(st.label, sx, sy);
+
+          ctx.font = '800 21px Inter, sans-serif';
+          ctx.fillStyle = idx === 1 ? '#38bdf8' : '#f8fafc';
+          ctx.fillText(st.value, sx, sy + 28);
+        });
+        ctx.restore();
+      }
+
+      function drawBottomHUD(ctx, t, activeTrip) {
+        ctx.save();
+
+        // Smoothly fade out bottom trip pills from 24.1s -> 24.7s so Finale Card sits cleanly
+        const pillsAlpha = t < 24.1 ? 1.0 : t >= 24.7 ? 0.0 : 1.0 - easeOutCubic((t - 24.1) / 0.6);
+
+        if (pillsAlpha > 0.01 && t >= INTRO_END) {
+          const startX = 40;
+          let curX = startX;
+          let curY = CANVAS_H - 140;
+          const maxW = CANVAS_W - 80;
+          let rowCount = 1;
+
+          let legendTrips = state.heroTrips;
+          if (legendTrips.length > 6) {
+            const activeIdx = activeTrip ? legendTrips.findIndex((tr) => tr.id === activeTrip.id) : legendTrips.length - 1;
+            const winStart = clamp(activeIdx - 2, 0, legendTrips.length - 6);
+            legendTrips = legendTrips.slice(winStart, winStart + 6);
+          }
+
+          ctx.font = '700 13px Inter, sans-serif';
+          ctx.textBaseline = 'middle';
+
+          for (const trip of legendTrips) {
+            const isCompleted = t >= trip.endTime;
+            const isActive = activeTrip && activeTrip.id === trip.id;
+            const label = (isCompleted ? '✓ ' : '') + trip.shortLabel;
+            const pillW = ctx.measureText(label).width + 34;
+            const pillH = 32;
+
+            if (curX + pillW > startX + maxW) {
+              if (rowCount >= 2) break;
+              curX = startX;
+              curY += 40;
+              rowCount++;
+            }
+
+            const baseAlpha = isActive ? 1.0 : isCompleted ? 0.85 : 0.42;
+            ctx.globalAlpha = baseAlpha * pillsAlpha;
+            roundRectPath(ctx, curX, curY, pillW, pillH, 16);
+            ctx.fillStyle = isActive ? 'rgba(15, 23, 42, 0.95)' : 'rgba(15, 23, 42, 0.74)';
+            ctx.fill();
+            ctx.strokeStyle = isActive ? trip.color : 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = isActive ? 2 : 1;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(curX + 14, curY + pillH / 2, 5, 0, Math.PI * 2);
+            ctx.fillStyle = trip.color;
+            ctx.fill();
+
+            ctx.fillStyle = isActive ? '#ffffff' : '#cbd5e1';
+            ctx.textAlign = 'left';
+            ctx.fillText(label, curX + 25, curY + pillH / 2 + 0.5);
+
+            curX += pillW + 10;
+          }
+        }
+
+        // OpenStreetMap Attribution Watermark
+        ctx.globalAlpha = 0.85;
+        ctx.font = '500 11px Inter, sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.textAlign = 'right';
+        ctx.fillText(TILE_ATTRIBUTION, CANVAS_W - 20, CANVAS_H - 22);
+
+        // Sleek 8px multi-color progress bar along bottom edge
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(0, CANVAS_H - 8, CANVAS_W, 8);
+
+        const progW = (clamp(t, 0, DURATION) / DURATION) * CANVAS_W;
+        const barGrad = ctx.createLinearGradient(0, 0, CANVAS_W, 0);
+        barGrad.addColorStop(0, '#FF5E5B');
+        barGrad.addColorStop(0.35, '#00E5FF');
+        barGrad.addColorStop(0.65, '#39FF88');
+        barGrad.addColorStop(0.85, '#C77DFF');
+        barGrad.addColorStop(1, '#FFD166');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(0, CANVAS_H - 8, progW, 8);
+        ctx.restore();
+      }
+
+      function renderFrame(t) {
+        const cam = getCameraState(t);
+        const isFinale = t >= FINALE_START;
+        const activeTrip = getActiveHeroTrip(t);
+        const currentKm = computeCurrentDistanceKm(t);
+
+        drawMapTiles(ctx, cam);
+
+        for (const trip of state.trips) {
+          if (t < trip.startTime) continue;
+          const isCompleted = t >= trip.endTime;
+          const isActive = t >= trip.startTime && t < trip.endTime;
+
+          if (isCompleted) {
+            drawRoutePolyline(ctx, trip.waypoints, cam, trip.color, false, isFinale, trip.visualOffsetPx);
+          } else if (isActive) {
+            const p = clamp((t - trip.startTime) / (trip.endTime - trip.startTime), 0, 1);
+            const sampled = sampleTripAtProgress(trip, p);
+            drawRoutePolyline(ctx, sampled.points, cam, trip.color, true, false, trip.visualOffsetPx);
+            if (!trip.isMontage) {
+              drawLeadMarker(ctx, sampled.lead, cam, trip, t, trip.visualOffsetPx);
+            }
+          }
+        }
+
+        drawHomePin(ctx, cam, t);
+        drawPlaceLabels(ctx, cam, t);
+        drawVignettes(ctx);
+        drawTopHUD(ctx, t, activeTrip, currentKm);
+        drawFinaleCard(ctx, t);
+        drawBottomHUD(ctx, t, activeTrip);
+      }
+
+      // =========================================================================
+      // 10. BACKGROUND H.264 + AAC MP4 ENCODING (ESM MP4-MUXER + WEBCODECS)
+      // =========================================================================
+      async function loadMp4Muxer() {
+        const urls = [
+          'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs',
+          'https://unpkg.com/mp4-muxer@5.1.3/build/mp4-muxer.mjs',
+        ];
+        for (const url of urls) {
+          try {
+            const mod = await import(url);
+            if (mod && mod.Muxer && mod.ArrayBufferTarget) return mod;
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function renderTrimmedAudioBuffer() {
+        if (!state.audioDecoded) return null;
+        const targetSR = 48000;
+        const targetFrames = Math.round(DURATION * targetSR);
+        const offCtx = new OfflineAudioContext(2, targetFrames, targetSR);
+
+        const src = offCtx.createBufferSource();
+        src.buffer = state.audioDecoded;
+
+        const gain = offCtx.createGain();
+        gain.gain.setValueAtTime(0.9, 0);
+        if (state.audioFadeOut) {
+          gain.gain.setValueAtTime(0.9, Math.max(0, DURATION - 1.5));
+          gain.gain.linearRampToValueAtTime(0.0, DURATION);
+        }
+
+        src.connect(gain);
+        gain.connect(offCtx.destination);
+
+        const dur = state.audioDecoded.duration || 0;
+        const offset = clamp(state.audioStartSec, 0, Math.max(0, dur - 0.1));
+
+        if (dur > 0 && dur < DURATION) {
+          src.loop = true;
+          src.start(0, offset);
+        } else {
+          src.start(0, offset, DURATION);
+        }
+
+        return await offCtx.startRendering();
+      }
+
+      async function findH264Config() {
+        if (typeof VideoEncoder === 'undefined') return null;
+        const codecs = ['avc1.4d002a', 'avc1.42001f', 'avc1.420028', 'avc1.640028'];
+        for (const codec of codecs) {
+          const cfg = {
+            codec,
+            width: CANVAS_W,
+            height: CANVAS_H,
+            bitrate: 5_500_000,
+            framerate: FPS,
+            avc: { format: 'avc' },
+          };
+          try {
+            const res = await VideoEncoder.isConfigSupported(cfg);
+            if (res && res.supported) return cfg;
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      async function checkAacSupport() {
+        if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') return false;
+        try {
+          const res = await AudioEncoder.isConfigSupported({
+            codec: 'mp4a.40.2',
+            numberOfChannels: 2,
+            sampleRate: 48000,
+            bitrate: 128000,
+          });
+          return Boolean(res && res.supported);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function runBackgroundRender() {
+        if (state.isRendering || state.trips.length === 0) return;
+
+        stopAudioPreview();
+        revokeExportUrl();
+        state.isRendering = true;
+        state.cancelRequested = false;
+        state.exportedBlob = null;
+
+        showState('rendering');
+        updateRenderUI(1, 'Preloading map tiles…');
+
+        try {
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+          // 1. Preload all unique OSM/Esri tiles (0% -> 25%)
+          await preloadCameraTiles((ratio, done, total) => {
+            if (!state.cancelRequested) {
+              updateRenderUI(ratio * 25, `Preloading map tiles (${done} / ${total})…`);
+            }
+          });
+          if (state.cancelRequested) return;
+
+          // 2. Mix optional user audio track (25% -> 28%)
+          let audioBuffer = null;
+          let aacOk = false;
+
+          if (state.audioDecoded) {
+            updateRenderUI(26, 'Mixing audio…');
+            aacOk = await checkAacSupport();
+            if (aacOk) {
+              audioBuffer = await renderTrimmedAudioBuffer();
+            } else {
+              showToast('AAC audio encoding is not supported on this browser; exporting video only.', 'info');
+            }
+          }
+          if (state.cancelRequested) return;
+
+          const [muxerMod, h264Cfg] = await Promise.all([loadMp4Muxer(), findH264Config()]);
+          if (state.cancelRequested) return;
+
+          const includeAudio = Boolean(audioBuffer && aacOk);
+
+          if (muxerMod && h264Cfg) {
+            const muxerOpts = {
+              target: new muxerMod.ArrayBufferTarget(),
+              video: { codec: 'avc', width: CANVAS_W, height: CANVAS_H },
+              fastStart: 'in-memory',
+            };
+            if (includeAudio) {
+              muxerOpts.audio = { codec: 'aac', numberOfChannels: 2, sampleRate: 48000 };
+            }
+            const muxer = new muxerMod.Muxer(muxerOpts);
+
+            let encErr = null;
+            const vEncoder = new VideoEncoder({
+              output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+              error: (e) => { encErr = e; },
+            });
+            vEncoder.configure(h264Cfg);
+
+            // 3. Encode 840 frames off-screen (28% -> 94%)
+            const frameDurUs = Math.round(1_000_000 / FPS);
+            for (let i = 0; i < TOTAL_FRAMES; i++) {
+              if (state.cancelRequested) {
+                try { vEncoder.close(); } catch (_) {}
+                return;
+              }
+              if (encErr) throw encErr;
+
+              while (vEncoder.encodeQueueSize > 8) {
+                await new Promise((r) => setTimeout(r, 8));
+                if (state.cancelRequested) {
+                  try { vEncoder.close(); } catch (_) {}
+                  return;
+                }
+              }
+
+              renderFrame(i / FPS);
+              const frame = new VideoFrame(canvas, {
+                timestamp: Math.round((i * 1_000_000) / FPS),
+                duration: frameDurUs,
+              });
+              vEncoder.encode(frame, { keyFrame: i % 60 === 0 });
+              frame.close();
+
+              if (i % 4 === 0 || i === TOTAL_FRAMES - 1) {
+                const pct = 28 + ((i + 1) / TOTAL_FRAMES) * 66;
+                updateRenderUI(pct, `Rendering frame ${i + 1} / ${TOTAL_FRAMES}…`);
+                await new Promise((r) => setTimeout(r, 0));
+              }
+            }
+
+            if (state.cancelRequested) {
+              try { vEncoder.close(); } catch (_) {}
+              return;
+            }
+
+            await vEncoder.flush();
+            vEncoder.close();
+
+            // 4. Encode AAC Audio (94% -> 98%)
+            if (includeAudio) {
+              updateRenderUI(95, 'Finalizing MP4…');
+              const aEncoder = new AudioEncoder({
+                output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+                error: (e) => { encErr = e; },
+              });
+              aEncoder.configure({
+                codec: 'mp4a.40.2',
+                numberOfChannels: 2,
+                sampleRate: 48000,
+                bitrate: 128000,
+              });
+
+              const ch0 = audioBuffer.getChannelData(0);
+              const ch1 = audioBuffer.getChannelData(1);
+              const chunkFrames = 48000;
+              for (let offset = 0; offset < audioBuffer.length; offset += chunkFrames) {
+                const count = Math.min(chunkFrames, audioBuffer.length - offset);
+                const planar = new Float32Array(count * 2);
+                planar.set(ch0.subarray(offset, offset + count), 0);
+                planar.set(ch1.subarray(offset, offset + count), count);
+                const aData = new AudioData({
+                  format: 'f32-planar',
+                  sampleRate: 48000,
+                  numberOfFrames: count,
+                  numberOfChannels: 2,
+                  timestamp: Math.round((offset / 48000) * 1_000_000),
+                  data: planar,
+                });
+                aEncoder.encode(aData);
+                aData.close();
+              }
+              await aEncoder.flush();
+              aEncoder.close();
+            }
+
+            updateRenderUI(99, 'Finalizing MP4…');
+            muxer.finalize();
+            state.exportedBlob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+            state.exportedExt = 'mp4';
+          } else {
+            await runMediaRecorderFallback();
+            if (state.cancelRequested) return;
+          }
+
+          const yearSlug = (state.yearLabel || 'recap').replace(/[^0-9a-zA-Z-]/g, '');
+          state.exportedFilename = `routereel-${yearSlug}.${state.exportedExt}`;
+          state.exportedUrl = URL.createObjectURL(state.exportedBlob);
+
+          const previewVid = document.getElementById('previewVideo');
+          previewVid.src = state.exportedUrl;
+          previewVid.load();
+
+          const sizeMB = (state.exportedBlob.size / (1024 * 1024)).toFixed(1);
+          document.getElementById('completeMeta').textContent =
+            `${sizeMB} MB · 720×1280 · 30 FPS · 28s · ${state.exportedExt.toUpperCase()}`;
+          document.getElementById('btnDownload').textContent =
+            state.exportedExt === 'mp4' ? 'Download MP4' : 'Download Video';
+
+          updateRenderUI(100, 'Done');
+          showState('complete');
+          showToast('28s vertical travel film ready!', 'success');
+        } catch (err) {
+          console.error(err);
+          if (!state.cancelRequested) {
+            showToast('Rendering failed: ' + (err.message || 'Please try again in Chrome.'), 'error');
+            showState('ready');
+          }
+        } finally {
+          state.isRendering = false;
+        }
+      }
+
+      function runMediaRecorderFallback() {
+        return new Promise((resolve, reject) => {
+          if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+            reject(new Error('Video encoding is not supported in this browser.'));
+            return;
+          }
+          const candidates = [
+            { mime: 'video/mp4;codecs=avc1', ext: 'mp4' },
+            { mime: 'video/mp4', ext: 'mp4' },
+            { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+            { mime: 'video/webm', ext: 'webm' },
+          ];
+          const chosen =
+            candidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) ||
+            { mime: 'video/webm', ext: 'webm' };
+
+          const stream = canvas.captureStream(FPS);
+          const recorder = new MediaRecorder(stream, {
+            mimeType: chosen.mime,
+            videoBitsPerSecond: 5_500_000,
+          });
+          const chunks = [];
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          };
+          recorder.onstop = () => {
+            if (state.cancelRequested) { resolve(); return; }
+            state.exportedBlob = new Blob(chunks, { type: chosen.mime });
+            state.exportedExt = chosen.ext;
+            resolve();
+          };
+          recorder.onerror = (e) => reject(e.error || new Error('Recorder error'));
+
+          recorder.start(250);
+          const startPerf = performance.now();
+
+          function tick() {
+            if (state.cancelRequested) {
+              if (recorder.state !== 'inactive') recorder.stop();
+              return;
+            }
+            const elapsed = (performance.now() - startPerf) / 1000;
+            if (elapsed >= DURATION) {
+              renderFrame(DURATION);
+              updateRenderUI(99, 'Finalizing MP4…');
+              recorder.stop();
+              return;
+            }
+            renderFrame(elapsed);
+            const fNum = Math.min(TOTAL_FRAMES, Math.round(elapsed * FPS));
+            updateRenderUI(28 + (elapsed / DURATION) * 70, `Rendering frame ${fNum} / ${TOTAL_FRAMES}…`);
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        });
+      }
+
+      // =========================================================================
+      // 11. FILE UPLOAD, AUDIO UPLOAD & EVENT WIRING
+      // =========================================================================
+      async function handleTimelineFiles(fileList) {
+        const files = Array.from(fileList).filter((f) => f.name.toLowerCase().endsWith('.json'));
+        if (files.length === 0) {
+          showToast('Please upload one or more valid Google Timeline .json files.', 'error');
+          return;
+        }
+
+        const ind = document.getElementById('parsingIndicator');
+        ind.classList.remove('hidden');
+        ind.classList.add('flex');
+
+        try {
+          const allActivities = [];
+          const allRawPoints = [];
+          const allStays = [];
+
+          for (const file of files) {
+            const text = await file.text();
+            const json = JSON.parse(text);
+            const { activities, rawPoints, stays } = parseSingleTimelineJSON(json);
+            allActivities.push(...activities);
+            allRawPoints.push(...rawPoints);
+            allStays.push(...stays);
+          }
+
+          const ok = buildTripsFromParsedData(allActivities, allRawPoints, allStays);
+          if (!ok) {
+            showToast('No valid GPS travel routes (> 1.5 km) were found in the uploaded file(s).', 'error');
+            return;
+          }
+
+          state.fileCount = files.length;
+          document.getElementById('readyYearBadge').textContent = state.yearLabel;
+          document.getElementById('readyFilesBadge').textContent =
+            files.length === 1 ? '1 file' : `${files.length} files merged`;
+          document.getElementById('readyTrips').textContent = String(state.trips.length);
+          document.getElementById('readyDistance').textContent = `${state.totalKm.toFixed(1)} km`;
+          document.getElementById('readyDateSpan').textContent = state.dateSpanText;
+          document.getElementById('readyTopDest').textContent = state.topDestText;
+
+          showState('ready');
+          if (state.audioPeaks) drawWaveform();
+        } catch (err) {
+          console.error(err);
+          showToast('Could not parse JSON file. Please verify it is a valid Google Timeline export.', 'error');
+        } finally {
+          ind.classList.add('hidden');
+          ind.classList.remove('flex');
+        }
+      }
+
+      async function handleAudioFile(file) {
+        stopAudioPreview();
+        const decRow = document.getElementById('audioDecodingRow');
+        document.getElementById('btnPickAudio').classList.add('hidden');
+        decRow.classList.remove('hidden');
+        decRow.classList.add('flex');
+
+        try {
+          const arrayBuf = await file.arrayBuffer();
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) throw new Error('Web Audio is not supported in this browser.');
+
+          const audioCtx = new AudioCtx();
+          const decoded = await audioCtx.decodeAudioData(arrayBuf);
+          try { await audioCtx.close(); } catch (_) {}
+
+          state.audioFile = file;
+          state.audioDecoded = decoded;
+          state.audioDuration = decoded.duration || 0;
+          state.audioStartSec = 0;
+          state.audioZoom = 1;
+          state.audioPeaks = computeAudioPeaks(decoded, 600);
+
+          document.getElementById('audioFileName').textContent = file.name;
+          document.getElementById('audioTotalDur').textContent = `${formatMMSS(state.audioDuration)} total`;
+
+          document.getElementById('audioEditorPanel').classList.remove('hidden');
+          document.getElementById('audioEditorPanel').classList.add('flex');
+          drawWaveform();
+          showToast('Soundtrack loaded. Drag the 28s window to trim!', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Could not decode audio file. Try MP3, M4A, WAV, or OGG.', 'error');
+          clearAudioState();
+        } finally {
+          decRow.classList.add('hidden');
+          decRow.classList.remove('flex');
+        }
+      }
+
+      function resetToUpload() {
+        stopAudioPreview();
+        state.cancelRequested = true;
+        state.isRendering = false;
+        revokeExportUrl();
+        clearAudioState();
+        state.exportedBlob = null;
+        state.trips = [];
+        state.heroTrips = [];
+        state.montageTrips = [];
+        state.labels = [];
+        showState('upload');
+      }
+
+      // Wire DOM Events
+      const fileInput = document.getElementById('fileInput');
+      const audioInput = document.getElementById('audioInput');
+      const dropzone = document.getElementById('dropzone');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-white', 'bg-zinc-900/70');
+      });
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('border-white', 'bg-zinc-900/70');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-white', 'bg-zinc-900/70');
+        if (e.dataTransfer.files.length > 0) handleTimelineFiles(e.dataTransfer.files);
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleTimelineFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      document.getElementById('btnPickAudio').addEventListener('click', () => audioInput.click());
+      audioInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) handleAudioFile(e.target.files[0]);
+        audioInput.value = '';
+      });
+
+      document.getElementById('btnRemoveAudio').addEventListener('click', clearAudioState);
+
+      document.getElementById('btnGenerate').addEventListener('click', runBackgroundRender);
+      document.getElementById('btnReadyBack').addEventListener('click', resetToUpload);
+      document.getElementById('btnCancelRender').addEventListener('click', () => {
+        state.cancelRequested = true;
+        state.isRendering = false;
+        showState('ready');
+      });
+      document.getElementById('btnCompleteBack').addEventListener('click', resetToUpload);
+
+      document.getElementById('btnDownload').addEventListener('click', () => {
+        if (!state.exportedBlob) return;
+        const url = state.exportedUrl || URL.createObjectURL(state.exportedBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = state.exportedFilename || 'routereel.mp4';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      });
+    })();
+  </script>
+</body>
+</html>
